@@ -267,55 +267,7 @@ export class RoomFormView extends BaseView {
     this.paintPhotos();
   }
 
-  onGridClick(event, input) {
-    if (event.target.closest('[data-add]')) { input.click(); return; }
-    const button = event.target.closest('button[data-op]');
-    if (!button) return;
-    const i = this.#items.findIndex((it) => it.key === button.dataset.key);
-    if (i < 0) return;
-    this.#photoError = '';
-    const op = button.dataset.op;
-    if (op === 'remove') {
-      this.revoke(this.#items[i]);
-      this.#items.splice(i, 1);
-    } else {
-      const j = op === 'left' ? i - 1 : i + 1;
-      if (j >= 0 && j < this.#items.length) [this.#items[i], this.#items[j]] = [this.#items[j], this.#items[i]];
-    }
-    this.paintPhotos();
-  }
-
-  paintPhotos() {
-    const last = this.#items.length - 1;
-    const tiles = this.#items.map((item, i) => `
-      <div class="photo-tile">
-        <img src="${escapeHtml(item.url)}" alt="Room photo ${i + 1}">
-        <span class="photo-no">${i === 0 ? '1 • Cover' : i + 1}</span>
-        <div class="photo-ctrl">
-          <button type="button" data-op="left" data-key="${item.key}" aria-label="Move photo ${i + 1} earlier" ${i === 0 ? 'disabled' : ''}>‹</button>
-          <button type="button" data-op="right" data-key="${item.key}" aria-label="Move photo ${i + 1} later" ${i === last ? 'disabled' : ''}>›</button>
-          <button type="button" data-op="remove" data-key="${item.key}" aria-label="Remove photo ${i + 1}">${icons.close(14)}</button>
-        </div>
-      </div>`).join('');
-    const full = this.#items.length >= MAX_PHOTOS;
-    this.$('#photo-grid').innerHTML =
-      `<button type="button" class="photo-add" data-add ${full ? 'disabled' : ''}>+ Add photo</button>${tiles}`;
-
-    const n = this.#items.length;
-    const status = this.$('#photo-status');
-    status.className = 'photo-status';
-    if (this.#photoError) {
-      status.classList.add('error');
-      status.textContent = this.#photoError;
-    } else if (this.#photoNote) {
-      status.textContent = this.#photoNote;
-    } else if (n === 0) {
-      status.classList.add('warn');
-      status.textContent = `No photos yet • Add at least ${MIN_PHOTOS} photo to post the room`;
-    } else {
-      status.textContent = `${n} ${n === 1 ? 'photo' : 'photos'} ready`;
-    }
-  }
+  
 
   // ---------- 360° photo ----------
 

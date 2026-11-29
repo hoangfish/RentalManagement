@@ -7,52 +7,7 @@ import { escapeHtml } from './components/dom.js';
 import { formatMoney, formatDistance } from './components/format.js';
 import { RoomMap } from './components/map.js';
 
-// Tenant home: search form (left), results (middle), map (right).
-export class SearchView extends BaseView {
-  title = `Find a room – ${APP_NAME}`;
-  #nearby = new Set();
-  #map = null;
-  #selected = null;
-
-  render() {
-    const user = this.ctx.userController.getUserModel();
-    const chips = NEARBY_OPTIONS.map((o) =>
-      `<button type="button" class="chip" data-nearby="${o.id}" aria-pressed="false">${o.label}</button>`).join('');
-    return `
-      <div class="app-shell">
-        ${appBar({ title: `${APP_NAME} – Find a room`, user })}
-        <main class="search-page">
-          <aside class="card search-card">
-            <form id="search-form" novalidate>
-              <h3>Where do you want to rent?</h3>
-              ${textField({ name: 'address', label: 'Address', placeholder: 'Enter an address or area', maxlength: 200 })}
-              ${textField({ name: 'radiusKm', label: 'Radius (km)', placeholder: String(DEFAULT_RADIUS_KM), inputmode: 'decimal', maxlength: 5 })}
-              ${textField({ name: 'price', label: 'Desired price', placeholder: '3,000,000 – 5,000,000 đ', maxlength: 40 })}
-              ${textField({ name: 'minArea', label: 'Minimum area (m²)', placeholder: '20', inputmode: 'decimal', maxlength: 7 })}
-              <div class="chips" id="nearby">${chips}</div>
-              <div class="form-error" hidden></div>
-              <button type="submit" class="btn btn-primary btn-block" id="find-btn">Find rooms</button>
-            </form>
-          </aside>
-          <section class="results" aria-live="polite">
-            <p class="muted small" id="result-count"></p>
-            <div class="result-list" id="result-list"></div>
-          </section>
-          <section class="map-card" aria-label="Map of the area around your address"><div id="map"></div></section>
-        </main>
-      </div>`;
-  }
-
-  onMount() {
-    wireAppBar(this);
-    const search = SearchController.getInstance();
-    const model = search.getSearchModel();
-
-    this.$('[name="radiusKm"]').value = DEFAULT_RADIUS_KM;
-    this.#map = new RoomMap(this.$('#map'), { onSelect: (id) => this.select(id, { fromMap: true }) });
-    this.#map.init();
-
-    // Coming back from a room page: refill what the tenant typed and show the same results again.
+e: refill what the tenant typed and show the same results again.
     const last = search.lastForm;
     if (last) {
       for (const name of ['address', 'radiusKm', 'price', 'minArea']) this.$(`[name="${name}"]`).value = last[name] ?? '';
