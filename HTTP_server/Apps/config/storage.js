@@ -8,7 +8,26 @@ const multer = require('multer');
 const { AppError } = require('../common/errors');
 const { MAX_PHOTOS, MAX_PANORAMAS, MAX_PANORAMA_BYTES } = require('../common/constant');
 
+const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, '..', '..', 'uploads'));
+const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+const SAFE_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
+const roomDir = (roomId) => path.join(UPLOAD_DIR, 'rooms', roomId);
+const photoUrl = (roomId, file) => `/uploads/rooms/${roomId}/${file}`;
+// Panoramas live in the same folder, with a "pano-" prefix so they are easy to tell apart on disk.
+const PANO_PREFIX = 'pano-';
+
+const storage = multer.diskStorage({
+    destination(req, file, cb) {
+        const id = req.roomId || req.params.id;
+        if (!SAFE_ID.test(String(id))) return cb(new AppError(400, 'Invalid room id'));
+        const dir = roomDir(id);
+        fs.mkdir(dir, { recursive: true }, (err) => cb(err, dir));
+    },
+    // The extension comes from the validated mimetype, never from the client's file name.
+    filename: (req, file, cb) =>
+        cb(null, `${file.fieldname === 'panoramas' ? PANO_PREFIX : ''}${randomUUID()}${EXT[file.mimetype]}`),
+});
 
 const upload = multer({
     storage,
