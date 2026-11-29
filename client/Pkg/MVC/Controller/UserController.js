@@ -43,6 +43,25 @@ export class UserController extends Emitter {
       return;
     }
 
+    const response = await this.http.sendPostRequest(URL_USER_REGISTER, {
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      phone: normalizePhone(phone),
+      email: normalizeEmail(email),
+      password,
+      role,
+    });
+
+    if (response.success) {
+      LOG(LogLevel.INFO, 'Register request successful', TAG);
+      this.#startSession(response.data);
+      this.emit('registerSuccess', this.userModel);
+    } else {
+      LOG(LogLevel.ERROR, `Register failed: ${response.message}`, TAG);
+      this.emit('registerFailed', response.message, response.errors || {});
+    }
+  }
+
   async loginUser(emailOrPhone, password, role) {
     const errors = validateLogin({ emailOrPhone, password, role });
     if (Object.keys(errors).length) {

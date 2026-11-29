@@ -214,7 +214,23 @@ export class MessagesView extends BaseView {
     } else if (room && !this.#isTenant) {
       action = `<a class="hchip" href="#${ROUTES.ROOM_EDIT}?id=${encodeURIComponent(room.id)}">Edit room</a>`;
     }
-    .#chat.getModel().messagesOf(this.#activeId);
+    head.innerHTML = `
+      <button type="button" class="icon-btn chat-back" id="chat-back" aria-label="Back to conversations">${icons.arrowLeft(20)}</button>
+      <span class="avatar chat-avatar" aria-hidden="true">${escapeHtml(initialsOf(conv.other.name))}</span>
+      <div class="chat-head-text">
+        <p class="chat-head-name">${escapeHtml(conv.other.name)}</p>
+        <p class="chat-head-room">${escapeHtml(room?.title || 'Room')}</p>
+      </div>
+      ${action}`;
+    // the back button is re-created, so re-attach it
+    this.$('#chat-back').addEventListener('click', () => { this.$('#chat-layout').dataset.pane = 'list'; });
+  }
+
+  // stick: scroll to the newest message. older: keep the reader where they were.
+  paintMessages({ stick = false, older = false } = {}) {
+    const box = this.$('#chat-messages');
+    if (!box) return;
+    const { list, hasMore } = this.#chat.getModel().messagesOf(this.#activeId);
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     const prevHeight = box.scrollHeight;
     const meId = this.#me.id;
