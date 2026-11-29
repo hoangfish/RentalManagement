@@ -14,20 +14,21 @@ const phoneKey = (phone) => `phone_${phone}`;
 const fromDoc = (doc) => (doc.exists ? { id: doc.id, ...doc.data() } : null);
 
 class UserModel {
-    static async create({ firstName, lastName, email, phone, passwordHash, role }) {
+    static async create({ firstName, lastName, email, phone, passwordHash, role }, extra = {}) {
         const db = getDb();
         const userRef = db.collection(COLLECTIONS.USERS).doc();
         const emailRef = db.collection(COLLECTIONS.USER_INDEX).doc(emailKey(email));
-        const phoneRef = db.collection(COLLECTIONS.USER_INDEX).doc(phoneKey(phone));
-        const data = { firstName, lastName, email, phone, passwordHash, role, createdAt: new Date() };
+        const phoneRef = phone ? db.collection(COLLECTIONS.USER_INDEX).doc(phoneKey(phone)) : null;
+        // Accounts created with Google have no phone number and no password yet.
+        const data = { firstName, lastName, email, phone: phone || '', passwordHash: passwordHash || null, role, createdAt: new Date(), ...extra };
 
         await db.runTransaction(async (tx) => {
-            const [emailDoc, phoneDoc] = await Promise.all([tx.get(emailRef), tx.get(phoneRef)]);
+            const [emailDoc, phoneDoc] = await Promise.all([tx.get(emailRef), phoneRef ? tx.get(phoneRef) : null]);
             if (emailDoc.exists) throw new AppError(409, 'Email is already in use');
-            if (phoneDoc.exists) throw new AppError(409, 'Phone number is already in use');
+            if (phoneDoc && phoneDoc.exists) throw new AppError(409, 'Phone number is already in use');
             tx.set(userRef, data);
             tx.set(emailRef, { userId: userRef.id });
-            tx.set(phoneRef, { userId: userRef.id });
+            if (phoneRef) tx.set(phoneRef, { userId: userRef.id });
         });
 
         return { id: userRef.id, ...data };
@@ -37,6 +38,11 @@ class UserModel {
         if (!id) return null;
         const doc = await getDb().collection(COLLECTIONS.USERS).doc(String(id)).get();
         return fromDoc(doc);
+    }
+
+    // Remember which Google account is linked to this user (so the next Google sign-in is recognised).
+    static async linkGoogle(id, googleId) {
+        await getDb().collection(COLLECTIONS.USERS).doc(String(id)).update({ googleId });
     }
 
     // identifier is an already-normalized email or phone number

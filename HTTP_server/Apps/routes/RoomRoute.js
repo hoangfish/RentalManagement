@@ -20,6 +20,7 @@ router.use(protect);
 
 // Tenant
 router.get('/search', tenant, searchLimiter, C.searchRooms);
+router.get('/:id/details', tenant, C.getRoomDetails);
 router.post('/:id/view3d', tenant, C.recordView3d);
 router.get('/:id/contact', tenant, C.getContact);
 

@@ -360,6 +360,12 @@ const findVisibleRoom = async (id) => {
     return room;
 };
 
+// One visible room, for the tenant's room page (#/room?id=...). No owner id, no contact details.
+const getRoomDetails = asyncHandler(async (req, res) => {
+    const room = await findVisibleRoom(req.params.id);
+    res.json({ success: true, data: { room: RoomModel.toPublic(room) } });
+});
+
 // Counts a tenant opening the "View 3D" preview (shown on the landlord's dashboard).
 const recordView3d = asyncHandler(async (req, res) => {
     const room = await findVisibleRoom(req.params.id);
@@ -372,7 +378,7 @@ const getContact = asyncHandler(async (req, res) => {
     const room = await findVisibleRoom(req.params.id);
     const owner = await UserModel.findById(room.ownerId);
     if (!owner) throw new AppError(404, 'Owner not found');
-    res.json({ success: true, data: { ownerName: room.ownerName, phone: owner.phone, email: owner.email } });
+    res.json({ success: true, data: { ownerName: room.ownerName, phone: owner.phone || '', email: owner.email } });
 });
 
-module.exports = { createRoom, updateRoom, setRoomStatus, getMyRooms, getMyRoom, searchRooms, recordView3d, getContact };
+module.exports = { createRoom, updateRoom, setRoomStatus, getMyRooms, getMyRoom, searchRooms, getRoomDetails, recordView3d, getContact };

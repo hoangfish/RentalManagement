@@ -11,6 +11,7 @@ const { getSecret } = require('./Apps/middlewares/auth');
 const { AppError } = require('./Apps/common/errors');
 const userRoutes = require('./Apps/routes/UserRoute');
 const roomRoutes = require('./Apps/routes/RoomRoute');
+const chatRoutes = require('./Apps/routes/ChatRoute');
 const { UPLOAD_DIR } = require('./Apps/config/storage');
 
 const app = express();
@@ -36,6 +37,7 @@ app.use('/uploads', express.static(UPLOAD_DIR, {
 
 app.use(versionOne('users'), userRoutes);
 app.use(versionOne('rooms'), roomRoutes);
+app.use(versionOne('chat'), chatRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ success: false, message: 'Not found' });
