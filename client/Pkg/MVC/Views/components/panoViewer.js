@@ -2,7 +2,9 @@
 // is wrapped on the inside of a sphere and the camera sits in the middle, so the tenant can look
 // around like standing in the room.
 //
-//   const viewer = mountPanoViewer(hostElement, { url, label });
+//   const viewer = mountPanoViewer(hostElement, { url, label, hint, fullscreenTool });
+//     hint: false hides the "Drag to look around" tip;  fullscreenTool: false hides the built-in full-screen button
+//     (the room page has its own "Fullscreen" chip).
 //   viewer.setUrl(otherUrl)   // switch to another spot (used later when several 360° photos are linked)
 //   viewer.destroy();         // always call this when the host goes away (frees the GPU memory)
 //
@@ -29,12 +31,14 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const touchDevice = () => window.matchMedia?.('(pointer: coarse)').matches;
 
-export function mountPanoViewer(host, { url, label = '' } = {}) {
+export function mountPanoViewer(host, { url, label = '', hint: showHint = true, fullscreenTool = true } = {}) {
   let destroyed = false;
   let currentUrl = url;
   let session = null; // everything that belongs to the photo being shown (see start())
 
   host.classList.add('pano');
+  host.classList.toggle('no-hint', !showHint);
+  host.classList.toggle('no-full', !fullscreenTool);
   host.innerHTML = `
     <canvas class="pano-canvas" tabindex="0"
       aria-label="360° view${label ? ` of ${escapeHtml(label)}` : ''}. Drag to look around, scroll to zoom, use the arrow keys to turn."></canvas>
@@ -410,7 +414,7 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
     destroy() {
       destroyed = true;
       stop();
-      host.classList.remove('pano');
+      host.classList.remove('pano', 'no-hint', 'no-full');
       host.replaceChildren();
     },
   };

@@ -77,7 +77,7 @@ export class BaseView {
   }
 
   bindSocialButtons(toast, verb) {
-    this.$$('.social-btn').forEach((b) =>
+    this.$$('.social-btn:not([data-social="google"])').forEach((b) =>
       b.addEventListener('click', () => toast(`${verb} with ${b.title} is coming soon`)));
   }
 }

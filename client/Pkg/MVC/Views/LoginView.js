@@ -1,6 +1,6 @@
 import { BaseView } from './BaseView.js';
 import { ROUTES, ROLES, APP_NAME } from '../../Common/constant.js';
-import { roleSelector, socialButtons, authFooter, field } from './components/authParts.js';
+import { roleSelector, socialButtons, authFooter, field, bindGoogleButton } from './components/authParts.js';
 import { icons } from './components/icons.js';
 import { toast } from './components/toast.js';
 
@@ -51,6 +51,7 @@ export class LoginView extends BaseView {
 
     this.$$('.tab').forEach((tab) => tab.addEventListener('click', () => this.#setMode(tab.dataset.mode)));
     this.bindSocialButtons(toast, 'Signing in');
+    bindGoogleButton(this, toast);
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -59,11 +60,8 @@ export class LoginView extends BaseView {
       userController.loginUser(input.value, form.elements.password.value, this.selectedRole());
     });
 
-    this.listen(userController, 'loginSuccess', () => router.navigate(ROUTES.HOME));
-    this.listen(userController, 'loginFailed', (message, errors) => {
-      this.setBusy(submit, false, 'Sign in', 'Signing in…');
-      this.showFormErrors(message, errors);
-    });
+    // loginSuccess / loginFailed are handled in bindGoogleButton (same signals for password and Google sign-in)
+    this.listen(userController, 'loginFailed', () => this.setBusy(submit, false, 'Sign in', 'Signing in…'));
   }
 
   #setMode(mode) {

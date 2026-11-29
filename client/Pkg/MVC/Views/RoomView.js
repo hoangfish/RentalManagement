@@ -103,7 +103,7 @@ export class RoomView extends BaseView {
             <p class="lb">Phone number</p>
             <p class="owner-phone" id="owner-phone">Shown when you contact the owner</p>
             <div class="contact-actions" id="contact-actions">
-              <button type="button" class="btn btn-primary" data-contact="message">Message</button>
+              <button type="button" class="btn btn-primary" data-chat>Message</button>
               <button type="button" class="hchip hchip-lg" data-contact="call">Call</button>
             </div>
             <p class="field-error" id="contact-error" role="alert"></p>
@@ -188,6 +188,8 @@ export class RoomView extends BaseView {
     const errorBox = this.$('#contact-error');
 
     actions.addEventListener('click', (e) => {
+      // Message = chat with the landlord inside the app
+      if (e.target.closest('[data-chat]')) { this.ctx.router.navigate(ROUTES.MESSAGES, { room: room.id }); return; }
       if (!e.target.closest('[data-contact]')) return;
       errorBox.textContent = '';
       actions.querySelectorAll('button').forEach((b) => { b.disabled = true; });
@@ -196,13 +198,15 @@ export class RoomView extends BaseView {
 
     this.listen(search, 'contactLoaded', (id, c) => {
       if (id !== room.id) return;
-      const tel = String(c.phone).replace(/[^\d+]/g, '');
-      this.$('#owner-phone').innerHTML = `<a href="tel:${escapeHtml(tel)}">${escapeHtml(c.phone)}</a>`;
+      const tel = String(c.phone || '').replace(/[^\d+]/g, '');
+      this.$('#owner-phone').innerHTML = tel
+        ? `<a href="tel:${escapeHtml(tel)}">${escapeHtml(c.phone)}</a>`
+        : '<span class="muted">The owner has not added a phone number</span>';
       actions.innerHTML = `
-        <a class="btn btn-primary" href="sms:${escapeHtml(tel)}">Message</a>
-        <a class="hchip hchip-lg" href="tel:${escapeHtml(tel)}">Call</a>`;
+        <button type="button" class="btn btn-primary" data-chat>Message</button>
+        ${tel ? `<a class="hchip hchip-lg" href="tel:${escapeHtml(tel)}">Call</a>` : ''}`;
       errorBox.innerHTML = `<span class="muted small">Email: <a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a><br>
-        Contact the owner to arrange a viewing and agree on the price.</span>`;
+        Message the owner to arrange a viewing and agree on the price.</span>`;
     });
     this.listen(search, 'contactFailed', (id, message) => {
       if (id !== room.id) return;

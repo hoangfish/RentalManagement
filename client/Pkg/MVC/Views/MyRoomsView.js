@@ -1,6 +1,7 @@
 import { BaseView } from './BaseView.js';
 import { ROUTES, ROOM_STATUS, APP_NAME, assetUrl } from '../../Common/constant.js';
 import { RoomController } from '../Controller/RoomController.js';
+import { ChatController } from '../Controller/ChatController.js';
 import { appBar, wireAppBar } from './components/appBar.js';
 import { escapeHtml } from './components/dom.js';
 import { formatMoney, STATUS_LABEL } from './components/format.js';
@@ -35,6 +36,7 @@ export class MyRoomsView extends BaseView {
 
     this.paint(model);
     this.listen(model, 'changed', () => this.paint(model));
+    this.listen(ChatController.getInstance(), 'unreadChanged', () => this.paintStats(model));
     this.listen(rooms, 'roomsLoadFailed', (message) => { this.#error = message; this.paint(model); });
     this.listen(rooms, 'roomsLoaded', () => { this.#error = ''; });
     this.listen(rooms, 'statusChanged', (room) => toast(`“${room.title}” is now ${STATUS_LABEL[room.status].toLowerCase()}`));
@@ -72,7 +74,7 @@ export class MyRoomsView extends BaseView {
     this.$('#stats').innerHTML =
       card('Active listings', loaded ? model.activeCount : '–') +
       card('3D views', loaded ? model.views3d : '–') +
-      card('New messages', '–', 'Coming soon') +
+      card('New messages', ChatController.getInstance().unreadTotal, 'Unread chats') +
       card('Viewing appointments', '–', 'Coming soon');
   }
 

@@ -1,4 +1,5 @@
-import { ROLES, APP_NAME } from '../../../Common/constant.js';
+import { ROLES, ROUTES, APP_NAME } from '../../../Common/constant.js';
+import { GoogleAuth } from '../../../Protocols/Google/googleauth.js';
 import { icons } from './icons.js';
 
 // "I want to:  (•) Rent a room   ( ) Rent out a room"
@@ -25,7 +26,7 @@ export function socialButtons(verb) {
     <p class="divider">or ${verb.toLowerCase()} with</p>
     <div class="social">
       ${btn('email', 'Email link', `<span class="social-mail">${icons.mail(20)}</span>`)}
-      ${btn('google', 'Google', 'G')}
+      ${btn('google', 'Google', icons.google(22))}
       ${btn('facebook', 'Facebook', 'f')}
       ${btn('zalo', 'Zalo', 'Z')}
     </div>`;
@@ -41,4 +42,29 @@ export function field({ name, type = 'text', label, autocomplete = 'off', inputm
              autocomplete="${autocomplete}" ${inputmode ? `inputmode="${inputmode}"` : ''} aria-describedby="e-${name}">
       <p class="field-error" id="e-${name}" role="alert"></p>
     </div>`;
+}
+
+// Makes the Google button work. Call from onMount() of the login / register screen.
+// Works on both screens: sign-in and register are the same thing for Google (new people get an account).
+export function bindGoogleButton(view, toast) {
+  const { userController, router } = view.ctx;
+  const button = view.$('.social-btn[data-social="google"]');
+  if (!button) return;
+  GoogleAuth.prepare(); // load Google's script now, so the window can open straight from the click
+
+  button.addEventListener('click', () => {
+    view.clearFormErrors();
+    button.disabled = true;
+    userController.googleLogin(view.selectedRole());
+  });
+  const reenable = () => { button.disabled = false; };
+  view.listen(userController, 'googleCancelled', reenable);
+  view.listen(userController, 'loginFailed', (message, errors) => {
+    reenable();
+    view.showFormErrors(message, errors);
+  });
+  view.listen(userController, 'loginSuccess', (user) => {
+    toast(`Welcome, ${user.firstName}!`);
+    router.navigate(ROUTES.HOME);
+  });
 }
