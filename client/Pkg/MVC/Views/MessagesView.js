@@ -139,30 +139,7 @@ export class MessagesView extends BaseView {
     if (!box) return;
     const all = this.#chat.getModel().conversations;
     const f = this.#filter;
-    const list = f
-      ? all.filter((c) => [c.other.name, c.room?.title, c.lastMessage?.text].some((t) => String(t || '').toLowerCase().includes(f)))
-      : all;
-
-    if (this.#listError && !all.length) {
-      box.innerHTML = `<div class="chat-empty"><p class="muted">${escapeHtml(this.#listError)}</p><button type="button" class="btn btn-outline btn-sm" data-retry>Try again</button></div>`;
-      return;
-    }
-    if (!list.length) {
-      box.innerHTML = `<div class="chat-empty"><p class="muted">${f ? 'No conversation matches your search.' : this.#isTenant
-        ? 'No conversations yet. Open a room and press Message to start one.'
-        : 'No messages yet. When a tenant writes to you about a room, the chat appears here.'}</p></div>`;
-      return;
-    }
-    const meId = this.#me.id;
-    box.innerHTML = list.map((c) => {
-      const last = c.lastMessage;
-      const preview = last ? `${last.senderId === meId ? 'You: ' : ''}${last.text}` : 'No messages yet';
-      return `
-        <button type="button" class="chat-item${c.id === this.#activeId ? ' active' : ''}${c.unread ? ' unread' : ''}" data-id="${escapeHtml(c.id)}">
-          <span class="avatar chat-avatar" aria-hidden="true">${escapeHtml(initialsOf(c.other.name))}</span>
-          <span class="chat-item-text">
-            <span class="chat-item-top"><span class="chat-item-name">${escapeHtml(c.other.name)}</span><span class="chat-item-time">${escapeHtml(shortTime(c.lastMessageAt))}</span></span>
-            <span class="chat-item-room">${escapeHtml(c.room?.title || 'Room')}</span>
+    c${escapeHtml(c.room?.title || 'Room')}</span>
             <span class="chat-item-preview">${escapeHtml(preview)}${c.unread ? `<b class="badge" aria-label="${c.unread} unread">${c.unread > 99 ? '99+' : c.unread}</b>` : ''}</span>
           </span>
         </button>`;
@@ -214,23 +191,7 @@ export class MessagesView extends BaseView {
     } else if (room && !this.#isTenant) {
       action = `<a class="hchip" href="#${ROUTES.ROOM_EDIT}?id=${encodeURIComponent(room.id)}">Edit room</a>`;
     }
-    head.innerHTML = `
-      <button type="button" class="icon-btn chat-back" id="chat-back" aria-label="Back to conversations">${icons.arrowLeft(20)}</button>
-      <span class="avatar chat-avatar" aria-hidden="true">${escapeHtml(initialsOf(conv.other.name))}</span>
-      <div class="chat-head-text">
-        <p class="chat-head-name">${escapeHtml(conv.other.name)}</p>
-        <p class="chat-head-room">${escapeHtml(room?.title || 'Room')}</p>
-      </div>
-      ${action}`;
-    // the back button is re-created, so re-attach it
-    this.$('#chat-back').addEventListener('click', () => { this.$('#chat-layout').dataset.pane = 'list'; });
-  }
-
-  // stick: scroll to the newest message. older: keep the reader where they were.
-  paintMessages({ stick = false, older = false } = {}) {
-    const box = this.$('#chat-messages');
-    if (!box) return;
-    const { list, hasMore } = this.#chat.getModel().messagesOf(this.#activeId);
+    .#chat.getModel().messagesOf(this.#activeId);
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     const prevHeight = box.scrollHeight;
     const meId = this.#me.id;

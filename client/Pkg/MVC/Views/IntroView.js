@@ -12,56 +12,7 @@ const feature = (icon, title, text) => `
 const steps = (items) => `<ol class="steps">${items.map((s) => `<li>${s}</li>`).join('')}</ol>`;
 
 // Isometric room used in the hero preview
-const roomSvg = `
-<svg viewBox="0 0 200 165" class="room-svg" role="img" aria-label="Illustration of a 3D room model">
-  <polygon points="20,110 100,70 100,10 20,50" fill="#fde8e8"/>
-  <polygon points="100,70 180,110 180,50 100,10" fill="#f8cfcf"/>
-  <polygon points="100,70 180,110 100,150 20,110" fill="#ececec"/>
-  <polygon points="118,36 150,52 150,76 118,60" fill="#ffffff" stroke="#d32f2f" stroke-width="1.5"/>
-  <polygon points="104,104 132,90 160,104 132,118" fill="#ffffff"/>
-  <polygon points="104,104 132,118 132,130 104,116" fill="#d9d9d9"/>
-  <polygon points="132,118 160,104 160,116 132,130" fill="#bdbdbd"/>
-  <polygon points="104,104 118,97 146,111 132,118" fill="#b71c1c"/>
-  <polygon points="40,106 62,95 78,103 56,114" fill="#d32f2f" opacity=".85"/>
-  <polygon points="56,114 78,103 78,110 56,121" fill="#9f1c1c" opacity=".85"/>
-</svg>`;
-
-export class IntroView extends BaseView {
-  title = `${APP_NAME} – Find a room, tour it in 3D`;
-
-  render() {
-    const loggedIn = this.ctx.userController.isLoggedIn();
-    const actions = loggedIn
-      ? `<a class="btn btn-primary" href="#${ROUTES.HOME}">Open app</a>`
-      : `<a class="btn btn-ghost" href="#${ROUTES.LOGIN}">Log in</a>
-         <a class="btn btn-primary" href="#${ROUTES.REGISTER}">Sign up</a>`;
-
-    return `
-      <header class="nav">
-        <div class="nav-inner">
-          <a class="brand" href="#${ROUTES.INTRO}"><span class="brand-mark">${icons.home(18)}</span>${APP_NAME}</a>
-          <nav class="nav-links" aria-label="Sections">
-            <button type="button" data-scroll="features">Features</button>
-            <button type="button" data-scroll="how">How it works</button>
-            <button type="button" data-scroll="landlords">For landlords</button>
-          </nav>
-          <div class="nav-actions">${actions}</div>
-        </div>
-      </header>
-
-      <main class="intro">
-        <section class="hero">
-          <div class="hero-copy">
-            <span class="eyebrow">Rooms for rent, made simple</span>
-            <h1>Find a room you can <em>walk through</em> before you visit</h1>
-            <p class="lead">Search around any address, filter by budget and size, then explore a 3D model built by AI from the landlord’s photos. Like it? Message the owner and agree on the details directly.</p>
-            <div class="hero-cta">
-              <a class="btn btn-primary btn-lg" href="#${ROUTES.REGISTER}?role=${ROLES.TENANT}">Find a room</a>
-              <a class="btn btn-outline btn-lg" href="#${ROUTES.REGISTER}?role=${ROLES.LANDLORD}">List your room</a>
-            </div>
-            <ul class="hero-points">
-              <li>${icons.pin(16)} Search by address &amp; radius</li>
-              <li>${icons.cube(16)} 3D preview from photos</li>
+cpreview from photos</li>
               <li>${icons.chat(16)} Talk to owners directly</li>
             </ul>
           </div>
