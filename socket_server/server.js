@@ -21,7 +21,29 @@ const sameKey = (a) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
-
+// Only HTTP_SERVER calls this: "push this event to these users".
+function handleInternalEmit(req, res) {
+  if (!sameKey(req.headers['x-internal-key'])) { res.writeHead(403); return res.end(); }
+  let body = '';
+  req.on('data', (chunk) => {
+    body += chunk;
+    if (body.length > 100 * 1024) { res.writeHead(413); res.end(); req.destroy(); }
+  });
+  req.on('end', () => {
+    try {
+      const { emits } = JSON.parse(body);
+      for (const e of Array.isArray(emits) ? emits : []) {
+        if (typeof e.room === 'string' && e.room.startsWith('user:') && typeof e.event === 'string') {
+          io.to(e.room).emit(e.event, e.payload);
+        }
+      }
+      res.writeHead(204);
+    } catch {
+      res.writeHead(400);
+    }
+    res.end();
+  });
+}
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
