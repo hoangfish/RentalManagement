@@ -1,4 +1,46 @@
 import { BaseView } from './BaseView.js';
+import { ROUTES, ROOM_STATUS, APP_NAME, assetUrl } from '../../Common/constant.js';
+import { RoomController } from '../Controller/RoomController.js';
+import { ChatController } from '../Controller/ChatController.js';
+import { appBar, wireAppBar } from './components/appBar.js';
+import { escapeHtml } from './components/dom.js';
+import { formatMoney, STATUS_LABEL } from './components/format.js';
+import { toast } from './components/toast.js';
+import { icons } from './components/icons.js';
+
+// Landlord dashboard ("My rooms"): counters + the list of the landlord's rooms.
+export class MyRoomsView extends BaseView {
+  title = `My rooms – ${APP_NAME}`;
+  #error = '';
+
+  render() {
+    const user = this.ctx.userController.getUserModel();
+    return `
+      <div class="app-shell">
+        ${appBar({ title: `${APP_NAME} – Landlord`, user })}
+        <main class="app-body wide">
+          <div class="page-head">
+            <h2>My rooms</h2>
+            <a class="btn btn-primary" id="new-room" href="#${ROUTES.ROOM_NEW}">+ Post new room</a>
+          </div>
+          <div class="stats" id="stats"></div>
+          <section class="card room-list" id="list" aria-live="polite"></section>
+        </main>
+      </div>`;
+  }
+
+  onMount() {
+    wireAppBar(this);
+    const rooms = RoomController.getInstance();
+    const model = rooms.getRoomModel();
+
+    this.paint(model);
+    this.listen(model, 'changed', () => this.paint(model));
+    this.listen(ChatController.getInstance(), 'unreadChanged', () => this.paintStats(model));
+    this.listen(rooms, 'roomsLoadFailed', (message) => { this.#error = message; this.paint(model); });
+    this.listen(rooms, 'roomsLoaded', () => { this.#error = ''; });
+    this.listen(rooms, 'statusChanged', (room) => toast(`“${room.title}” is now ${STATUS_LABEL[room.status].toLowerCase()}`));
+    this.listen(rooms, 'statusChangeFailed', (message) => { toast(message); this.paint(model); });
 
     this.$('#list').addEventListener('click', (event) => {
       const button = event.target.closest('button[data-action]');

@@ -139,7 +139,30 @@ export class MessagesView extends BaseView {
     if (!box) return;
     const all = this.#chat.getModel().conversations;
     const f = this.#filter;
-    c${escapeHtml(c.room?.title || 'Room')}</span>
+    const list = f
+      ? all.filter((c) => [c.other.name, c.room?.title, c.lastMessage?.text].some((t) => String(t || '').toLowerCase().includes(f)))
+      : all;
+
+    if (this.#listError && !all.length) {
+      box.innerHTML = `<div class="chat-empty"><p class="muted">${escapeHtml(this.#listError)}</p><button type="button" class="btn btn-outline btn-sm" data-retry>Try again</button></div>`;
+      return;
+    }
+    if (!list.length) {
+      box.innerHTML = `<div class="chat-empty"><p class="muted">${f ? 'No conversation matches your search.' : this.#isTenant
+        ? 'No conversations yet. Open a room and press Message to start one.'
+        : 'No messages yet. When a tenant writes to you about a room, the chat appears here.'}</p></div>`;
+      return;
+    }
+    const meId = this.#me.id;
+    box.innerHTML = list.map((c) => {
+      const last = c.lastMessage;
+      const preview = last ? `${last.senderId === meId ? 'You: ' : ''}${last.text}` : 'No messages yet';
+      return `
+        <button type="button" class="chat-item${c.id === this.#activeId ? ' active' : ''}${c.unread ? ' unread' : ''}" data-id="${escapeHtml(c.id)}">
+          <span class="avatar chat-avatar" aria-hidden="true">${escapeHtml(initialsOf(c.other.name))}</span>
+          <span class="chat-item-text">
+            <span class="chat-item-top"><span class="chat-item-name">${escapeHtml(c.other.name)}</span><span class="chat-item-time">${escapeHtml(shortTime(c.lastMessageAt))}</span></span>
+            <span class="chat-item-room">${escapeHtml(c.room?.title || 'Room')}</span>
             <span class="chat-item-preview">${escapeHtml(preview)}${c.unread ? `<b class="badge" aria-label="${c.unread} unread">${c.unread > 99 ? '99+' : c.unread}</b>` : ''}</span>
           </span>
         </button>`;
