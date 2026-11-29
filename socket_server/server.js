@@ -10,7 +10,40 @@ if (!secret || secret.length < 16) {
   process.exit(1);
 }
 
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
+  .split(',').map(s => s.trim()).filter(Boolean);
 
+// Same key HTTP_SERVER derives from the shared JWT_SECRET (see HTTP_SERVER/Apps/common/socketNotify.js)
+const internalKey = crypto.createHmac('sha256', secret).update('socket-internal').digest('hex');
+const sameKey = (a) => {
+  const x = Buffer.from(String(a || ''));
+  const y = Buffer.from(internalKey);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+
+// Only HTTP_SERVER calls this: "push this event to these users".
+function handleInternalEmit(req, res) {
+  if (!sameKey(req.headers['x-internal-key'])) { res.writeHead(403); return res.end(); }
+  let body = '';
+  req.on('data', (chunk) => {
+    body += chunk;
+    if (body.length > 100 * 1024) { res.writeHead(413); res.end(); req.destroy(); }
+  });
+  req.on('end', () => {
+    try {
+      const { emits } = JSON.parse(body);
+      for (const e of Array.isArray(emits) ? emits : []) {
+        if (typeof e.room === 'string' && e.room.startsWith('user:') && typeof e.event === 'string') {
+          io.to(e.room).emit(e.event, e.payload);
+        }
+      }
+      res.writeHead(204);
+    } catch {
+      res.writeHead(400);
+    }
+    res.end();
+  });
+}
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
