@@ -10,32 +10,6 @@ const ENDPOINTS = [
     'https://overpass.openstreetmap.fr/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
 ];
-const WALK_M = 700; // ~10 minutes on foot
-const MIN_GAP_MS = 1100;
-
-let chain = Promise.resolve();
-let lastCall = 0;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-function enqueue(task) {
-    const run = chain.then(async () => {
-        const wait = lastCall + MIN_GAP_MS - Date.now();
-        if (wait > 0) await sleep(wait);
-        try { return await task(); } finally { lastCall = Date.now(); }
-    });
-    chain = run.catch(() => {});
-    return run;
-}
-
-const buildQuery = (lat, lng) => `[out:json][timeout:12];
-(
-  nwr(around:${WALK_M},${lat},${lng})[amenity~"^(school|kindergarten|college|university)$"];
-  nwr(around:${WALK_M},${lat},${lng})[amenity=marketplace];
-  nwr(around:${WALK_M},${lat},${lng})[shop~"^(supermarket|mall)$"];
-  nwr(around:${WALK_M},${lat},${lng})[highway=bus_stop];
-  nwr(around:${WALK_M},${lat},${lng})[amenity=bus_station];
-);
-out tags;`;
 
 function classify(elements) {
     const found = new Set();

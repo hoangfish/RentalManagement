@@ -39,7 +39,51 @@ class ChatModel {
     }
 
     // Creates the conversation when it does not exist yet (safe if two requests race).
-   
+    static async ensure({ room, tenant }) {
+        const id = conversationId(room.id, tenant.id);
+        const ref = col().doc(id);
+        const snap = await ref.get();
+        if (snap.exists) return fromDoc(snap);
+        const data = {
+            roomId: room.id,
+            tenantId: tenant.id,
+            tenantName: `${tenant.firstName} ${tenant.lastName}`.trim(),
+            landlordId: room.ownerId,
+            landlordName: room.ownerName,
+            participants: [tenant.id, room.ownerId],
+            lastMessage: null,
+            lastMessageAt: null,
+            unread: { [tenant.id]: 0, [room.ownerId]: 0 },
+            createdAt: new Date(),
+        };
+        try { await ref.create(data); } catch (err) { if (err.code !== 6) throw err; } // 6 = already exists
+        return { id, ...data };
+    }
+
+    // Conversations that have at least one message, newest first.
+    static async listFor(userId) {
+        const snap = await col().where('participants', 'array-contains', userId).limit(200).get();
+        return snap.docs.map(fromDoc)
+            .filter((c) => c.lastMessageAt)
+            .sort((a, b) => toDate(b.lastMessageAt) - toDate(a.lastMessageAt));
+    }
+
+    static async rooms(roomIds) {
+        const ids = [...new Set(roomIds)];
+        if (!ids.length) return new Map();
+        const refs = ids.map((id) => getDb().collection(COLLECTIONS.ROOMS).doc(id));
+        const docs = await getDb().getAll(...refs);
+        return new Map(docs.filter((d) => d.exists).map((d) => [d.id, { id: d.id, ...d.data() }]));
+    }
+
+    static async messages(conversationId_, { before } = {}) {
+        let q = col().doc(conversationId_).collection('messages').orderBy('createdAt', 'desc');
+        if (before) q = q.startAfter(new Date(before));
+        const snap = await q.limit(MESSAGES_PAGE).get();
+        const list = snap.docs.map((d) => ChatModel.messageToPublic(conversationId_, { id: d.id, ...d.data() })).reverse();
+        return { messages: list, hasMore: snap.size === MESSAGES_PAGE };
+    }
+
     static async addMessage(conv, senderId, text) {
         const otherId = conv.participants.find((p) => p !== senderId);
         const convRef = col().doc(conv.id);

@@ -1,7 +1,15 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
+const C = require('../controllers/ChatController');
+const { protect } = require('../middlewares/auth');
+const { restrictTo } = require('../middlewares/role');
+const { ROLES } = require('../common/constant');
 
+const sendLimiter = rateLimit({
+    windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false,
+    message: { success: false, message: 'You are sending messages too fast. Please wait a moment' },
+});
 
 router.use(protect);
 

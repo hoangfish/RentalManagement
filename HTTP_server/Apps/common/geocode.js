@@ -10,7 +10,18 @@
 const { reason } = require('./netError');
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
+const PHOTON = 'https://photon.komoot.io/api/';
+const MIN_GAP_MS = 1100;
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CACHE_MAX = 500;
+const TIMEOUT_MS = 8000;
 
+const biasOn = () => process.env.GEOCODE_BIAS !== 'off';
+const viewbox = () => process.env.GEOCODE_VIEWBOX || '106.36,11.16,107.03,10.35';
+const biasCenter = () => {
+    const [l, t, r, b] = viewbox().split(',').map(Number);
+    return { lon: (l + r) / 2, lat: (t + b) / 2 };
+};
 
 const cache = new Map();
 let chain = Promise.resolve();
