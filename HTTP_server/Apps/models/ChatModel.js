@@ -14,6 +14,22 @@ const toDate = (v) => (v && typeof v.toDate === 'function' ? v.toDate() : v inst
 const iso = (v) => toDate(v)?.toISOString() ?? null;
 const fromDoc = (doc) => (doc.exists ? { id: doc.id, ...doc.data() } : null);
 
+const conversationId = (roomId, tenantId) => `${roomId}_${tenantId}`;
+
+const roomSummary = (room) => {
+    if (!room) return null;
+    const cover = room.photos?.[0];
+    return {
+        id: room.id,
+        title: room.title,
+        price: room.price,
+        area: room.area,
+        address: room.address,
+        status: room.status,
+        hasPanorama: Boolean(room.panoramas?.length),
+        coverUrl: cover ? photoUrl(room.id, cover.file) : null,
+    };
+};
 
 class ChatModel {
     static id = conversationId;

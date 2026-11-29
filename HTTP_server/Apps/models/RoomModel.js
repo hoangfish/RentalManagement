@@ -12,7 +12,29 @@ const panoramasOf = (room) => (room.panoramas || []).map((p) => ({ id: p.id, lab
 const fromDoc = (doc) => (doc.exists ? { id: doc.id, ...doc.data() } : null);
 
 class RoomModel {
+    static newId() { return col().doc().id; }
 
+    static async create(room) {
+        const now = new Date();
+        const { id, ...rest } = room;
+        const data = { ...rest, views3d: 0, createdAt: now, updatedAt: now };
+        await col().doc(id).set(data);
+        return { id, ...data };
+    }
+
+    static async findById(id) {
+        return fromDoc(await col().doc(String(id)).get());
+    }
+
+    static async update(id, patch) {
+        await col().doc(id).update({ ...patch, updatedAt: new Date() });
+        return RoomModel.findById(id);
+    }
+
+    static async listByOwner(ownerId) {
+        const snap = await col().where('ownerId', '==', ownerId).get();
+        return snap.docs.map(fromDoc);
+    }
 
     static async listActive() {
         const snap = await col().where('status', '==', ROOM_STATUS.ACTIVE).limit(1000).get();
