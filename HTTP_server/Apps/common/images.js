@@ -5,6 +5,16 @@ const {
     MAX_PHOTO_BYTES, PANORAMA_MIN_WIDTH, PANORAMA_MAX_WIDTH, PANORAMA_RATIO_TOLERANCE,
 } = require('./constant');
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+// Never trust the browser's mimetype: check the real file signature.
+// Returns 'jpeg' | 'png' | 'webp' | null
+function sniffType(buf) {
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpeg';
+    if (buf.subarray(0, 8).equals(PNG_SIGNATURE)) return 'png';
+    if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+    return null;
+}
 
 // Reads { width, height } from the file header without decoding the picture (no image library needed).
 // Returns null when the header cannot be understood.
