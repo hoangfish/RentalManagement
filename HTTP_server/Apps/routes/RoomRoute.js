@@ -16,19 +16,6 @@ const searchLimiter = rateLimit({
     message: { success: false, message: 'Too many searches. Please wait a moment' },
 });
 
-router.use(protect);
 
-// Tenant
-router.get('/search', tenant, searchLimiter, C.searchRooms);
-router.get('/:id/details', tenant, C.getRoomDetails);
-router.post('/:id/view3d', tenant, C.recordView3d);
-router.get('/:id/contact', tenant, C.getContact);
-
-// Landlord. Order matters: auth + ownership are checked BEFORE multer writes any file.
-router.get('/mine', landlord, C.getMyRooms);
-router.post('/', landlord, assignRoomId, uploadRoomFiles, C.createRoom);
-router.get('/:id', landlord, loadOwnedRoom, C.getMyRoom);
-router.patch('/:id/status', landlord, loadOwnedRoom, C.setRoomStatus);
-router.patch('/:id', landlord, loadOwnedRoom, uploadRoomFiles, C.updateRoom);
 
 module.exports = router;

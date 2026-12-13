@@ -1,0 +1,110 @@
+* 9918db8 | nguyenkhanghy | 2026-11-29 22:36 |  (origin/nkhy) validate the renter view
+* 3a84765 | nguyenkhanghy | 2026-11-29 22:29 |  reset the view again for IntroView
+* b26ec56 | nguyenkhanghy | 2026-11-29 22:26 |  fix the view for seacheview
+* 40bd6fc | nguyenkhanghy | 2026-11-29 22:22 |  validate the gmail login
+* 3342f98 | nguyenkhanghy | 2026-11-29 22:09 |  Update the view for roomForm
+* 5ea18e6 | nguyenkhanghy | 2026-11-29 22:02 |  update the home page for the user
+* ab84567 | nguyenkhanghy | 2026-11-29 21:53 |  update the login by email
+| * 8d4f820 | vboxuser | 2026-11-29 22:34 |  (HEAD -> phphuc, origin/phphuc) fix erroes on seach nearby
+| * 5d2d6f6 | vboxuser | 2026-11-29 22:30 |  update the chatRoute
+| * badfe21 | vboxuser | 2026-11-29 22:25 |  update the chat route
+| * f0ded82 | vboxuser | 2026-11-29 22:21 |  fix the notify message
+| * 9489cb2 | vboxuser | 2026-11-29 22:07 |  fix the socketNotify
+| * 51e3365 | vboxuser | 2026-11-29 21:58 |  update the google api for the email
+| * 05c37c9 | vboxuser | 2026-11-29 21:48 |  update the chat user model
+| * 29be34b | vboxuser | 2026-11-29 21:39 |  Update the email server
+| | * 22e316d | Piggy3008 | 2026-11-29 22:32 |  (origin/ntphuc) fix the erroes on handleInternal
+| | * a45a95d | Piggy3008 | 2026-11-29 22:31 |  reset the package-lock for the api
+| | * 8e39624 | Piggy3008 | 2026-11-29 22:27 |  delete the package-lock
+| | * b1988e1 | Piggy3008 | 2026-11-29 22:10 |  reset the token again
+| | * fd01f53 | Piggy3008 | 2026-11-29 22:05 |  fix the secret key for database
+| | * 278c0b5 | Piggy3008 | 2026-11-29 21:56 |  update the status for the message token
+| | | *   bae14c8 | phphuc2417 | 2026-11-28 21:48 |  (tag: v1.0, origin/main, origin/HEAD, main) Merge pull request #4 from hoangfish/pr-socket-server
+| | | |\  
+| | | | *   55937a5 | Piggy3008 | 2026-11-28 21:47 |  (origin/pr-socket-server) Merge main
+| | | | |\  
+| | | | |/  
+| | | |/|   
+| | | * |   957c9d8 | phphuc2417 | 2026-11-28 21:11 |  Merge nkhy into main
+| | | |\ \  
+| | | | * \   7ce3000 | nguyenkhanghy | 2026-11-28 21:00 |  (origin/pr-client) Merge main into pr-client
+| | | | |\ \  
+| | | | |/ /  
+| | | |/| |   
+| | | * | |   84cc197 | phphuc2417 | 2026-11-28 20:25 |  Merge pull request #2 from hoangfish/phphuc
+| | | |\ \ \  
+| | | | * \ \   09dd5b4 | hoangfish | 2026-11-28 19:20 |  (origin/pr-http-server) Merge main into pr-http-server
+| | | | |\ \ \  
+| | | | |/ / /  
+| | | |/| | |   
+| | | | * | | b03d913 | hoangfish | 2026-11-28 19:06 |  Move code into HTTP_SERVER to test
+| | |_|/ / /  
+| |/| | | |   
+| | | | * | 466175c | nguyenkhanghy | 2026-11-28 21:00 |  put all the view and merge to main
+| |_|_|/ /  
+|/| | | |   
+| | | | * c84fbe2 | Piggy3008 | 2026-11-28 21:43 |  put the server to get the room status
+| | | |/  
+| | |/|   
+| | | | *   6561fb6 | hoangfish | 2026-11-28 18:34 |  (origin/backup-main-with-three-folders) Add 'SOCKET_SERVER/' from commit '0153c6a53907ca47c92f754c78dfaa033d44902f'
+| | | | |\  
+| | | |_|/  
+| | |/| |   
+| | * | | 0153c6a | piggy3008 | 2026-11-15 17:10 |  Fix the logic bug status for booking room
+| | * | | d9b19a4 | Piggy3008 | 2026-11-09 23:52 |  Update the Socket server
+| | |/ /  
+| | | *   c2ad86c | hoangfish | 2026-11-28 18:31 |  Add 'CLIENT/' from commit '550e1cc10d705a994cc1f735b60c098cc407a5c3'
+| | | |\  
+| |_|_|/  
+|/| | |   
+* | | | 550e1cc | nguyenkhanghy | 2026-11-15 21:55 |  Update the UI for the panaromic image
+* | | | 4f3e938 | nguyenkhanghy | 2026-11-15 21:50 |  fix the test case on roomDialog
+* | | | 3d53e68 | nguyenkhanghy | 2026-11-15 21:48 |  upload the panaromic view for landlord
+* | | | 13b7351 | nguyenkhanghy | 2026-11-15 21:44 |  fix the erroes on 3d view
+* | | | 0855ca7 | nguyenkhanghy | 2026-11-15 21:02 |  Fix error on map page
+* | | | 7d0315f | nguyenkhanghy | 2026-11-15 16:38 |  Push the panaromic view for the room
+* | | | d2e0407 | nguyenkhanghy | 2026-11-15 15:30 |  Update the Landlord page
+* | | | ad2c771 | nguyenkhanghy | 2026-11-09 22:10 |  Update the register page
+| |/ /  
+|/| |   
+| | * 4b5b6ad | hoangfish | 2026-11-28 18:31 |  Add 'HTTP_SERVER/' from commit 'b87b8e77b024639b88c0bc50e8eab89348c273aa'
+| |/| 
+|/|/  
+| * b87b8e7 | hoangfish | 2026-11-15 21:54 |  fix data on image erroes when 360 cannot store
+| * 281b0e9 | hoangfish | 2026-11-15 21:52 |  fix the erroes on UUID to password
+| * 19fb0b4 | hoangfish | 2026-11-15 21:48 |  fix the number erroes
+| * 3345109 | hoangfish | 2026-11-15 21:47 |  convert to number
+| * db81f6a | hoangfish | 2026-11-15 21:27 |  fix the erroes on login again
+| * 7a18d34 | hoangfish | 2026-11-15 21:25 |  store the image for the landlord
+| * 35bd094 | vboxuser | 2026-11-15 16:35 |  Update data of panaromic image
+| * de8f644 | vboxuser | 2026-11-15 15:21 |  update the map api and database
+| * f0c230c | vboxuser | 2026-11-09 21:49 |  Update server the room status
+| * 74cf728 | nguyenkhanghy | 2026-11-01 23:19 |  (origin/report) Revise Weekly Report for Week 2 Sprint 2
+| * f6adc5b | nguyenkhanghy | 2026-11-01 23:14 |  Update weekly report images and content
+| * 3205ad3 | Piggy3008 | 2026-11-01 23:14 |  Add header for Week 2 Sprint 2 report
+| * 21ff64c | Piggy3008 | 2026-11-01 23:13 |  Update Weekly Report for Sprint 02, Week 2
+| * 794d67f | nguyenkhanghy | 2026-11-01 23:13 |  Update Weekly_Report(Week1_Sprint2).md
+| * f8a6658 | nguyenkhanghy | 2026-11-01 23:10 |  Update Weekly_Report(Week1_Sprint2).md
+| * 0ca888d | Piggy3008 | 2026-11-01 23:06 |  Update tasks for Sprint 3 in Weekly Report
+| * ed7ea8a | Piggy3008 | 2026-11-01 23:03 |  Update description for next week's sprint tasks
+| * 5ec4346 | nguyenkhanghy | 2026-11-01 23:00 |  Update Weekly_Report(Week2_Sprint2).md
+| * f9c6e14 | Piggy3008 | 2026-11-01 22:58 |  Revise Issues and Solutions section in report
+| * 21aa67b | nguyenkhanghy | 2026-11-01 22:58 |  Update Weekly_Report(Week1_Sprint2).md
+| * f0fbb35 | nguyenkhanghy | 2026-11-01 22:52 |  Revise Weekly Report for Week 1 Sprint 2
+| * ef33947 | Piggy3008 | 2026-11-01 22:49 |  Fix formatting in Weekly Report for Sprint 2
+| * 6a1fab1 | Piggy3008 | 2026-11-01 22:48 |  Update Weekly_Report(Week2_Sprint2).md
+| * deabfa4 | Piggy3008 | 2026-11-01 22:41 |  Revise week summary and tasks for Sprint 3
+| * 4c73d33 | Piggy3008 | 2026-11-01 22:33 |  Revise Weekly Report for Week 1 Sprint 2
+| * b224e82 | Piggy3008 | 2026-11-01 22:32 |  Revise tasks and goals for Sprint 3
+| * 82d6553 | Piggy3008 | 2026-11-01 22:20 |  Revise Weekly Report for Week 2 Sprint 2
+| * 641524f | Piggy3008 | 2026-11-01 22:09 |  Create weekly report for Sprint 02 - Week 2
+| * 9d5e28d | Piggy3008 | 2026-11-01 22:08 |  Add weekly report for Sprint 02 - Week 1
+| * ade0aae | Piggy3008 | 2026-10-18 22:24 |  Update Weekly_Report_Sprint1.md
+| * 672ead5 | Piggy3008 | 2026-10-18 22:14 |  Update Weekly_Report_Sprint1.md
+| * cd54acc | nguyenkhanghy | 2026-10-18 22:06 |  Add Weekly Report for Sprint 1
+| * 8637eee | Piggy3008 | 2026-10-18 20:31 |  Delete ReportWeek2.md
+| * 2192e88 | Piggy3008 | 2026-10-18 20:30 |  Revise ReportWeek2 with Sprint 1 updates
+| * efb458d | Piggy3008 | 2026-10-18 20:23 |  Add ReportWeek2.md file
+| * 3b7bfeb | Piggy3008 | 2026-10-18 20:22 |  Document Sprint 1 status reports and project tasks
+|/  
+* c276817 | phphuc2417 | 2026-10-18 18:49 |  (origin/backup-main-before-merge, origin/PA3) Initial commit
