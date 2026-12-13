@@ -21,5 +21,22 @@ function buildCredential() {
     return applicationDefault();
 }
 
+const DBConnection = async () => {
+    if (db) return db;
+    initializeApp({ credential: buildCredential() });
+    db = getFirestore();
+    db.settings({ ignoreUndefinedProperties: true });
+
+    // Fail fast with a readable message if the key is wrong or Firestore is not enabled yet.
+    await db.collection('_health').limit(1).get();
+    console.log('Firebase Firestore connected'.cyan.underline.bold);
+    return db;
+};
+
+const getDb = () => {
+    if (!db) throw new Error('Database is not connected yet');
+    return db;
+};
+
 module.exports = DBConnection;
 module.exports.getDb = getDb;
