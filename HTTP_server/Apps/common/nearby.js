@@ -27,6 +27,17 @@ function enqueue(task) {
     return run;
 }
 
+const buildQuery = (lat, lng) => `[out:json][timeout:12];
+(
+  nwr(around:${WALK_M},${lat},${lng})[amenity~"^(school|kindergarten|college|university)$"];
+  nwr(around:${WALK_M},${lat},${lng})[amenity=marketplace];
+  nwr(around:${WALK_M},${lat},${lng})[shop~"^(supermarket|mall)$"];
+  nwr(around:${WALK_M},${lat},${lng})[highway=bus_stop];
+  nwr(around:${WALK_M},${lat},${lng})[amenity=bus_station];
+);
+out tags;`;
+
+function classify(elements) {
     const found = new Set();
     for (const { tags = {} } of elements) {
         if (['school', 'kindergarten', 'college', 'university'].includes(tags.amenity)) found.add('school');
