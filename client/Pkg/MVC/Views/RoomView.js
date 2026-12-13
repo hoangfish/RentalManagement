@@ -2,7 +2,21 @@ import { BaseView } from './BaseView.js';
 import { APP_NAME, ROUTES, assetUrl } from '../../Common/constant.js';
 import { SearchController } from '../Controller/SearchController.js';
 import { appBar, wireAppBar } from './components/appBar.js';
+import { escapeHtml } from './components/dom.js';
+import { formatMoney } from './components/format.js';
+import { icons } from './components/icons.js';
+import { mountPanoViewer } from './components/panoViewer.js';
 
+const initialsOf = (name) =>
+  String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
+
+// Tenant: one room on its own page (#/room?id=<roomId>).
+//   top    : big 3D (360°) view – or the photos when the landlord did not add a 360° photo
+//   below  : room details (left) and the landlord with contact buttons (right)
+export class RoomView extends BaseView {
+  title = `Room – ${APP_NAME}`;
+  #roomId = null;
+  #viewer = null;
 
   constructor(ctx, params) {
     super(ctx, params);
@@ -102,6 +116,22 @@ import { appBar, wireAppBar } from './components/appBar.js';
     this.wireContact(room);
   }
 
+  // ---------- the big area at the top ----------
+
+  heroPanorama() {
+    return `
+      <section class="room-hero" id="hero" aria-label="3D view of the room">
+        <div class="room-hero-view" id="hero-view"></div>
+        <span class="hchip hero-label">${icons.panorama(14)} 3D view – drag to look around</span>
+        <div class="hero-modes" role="group" aria-label="View modes">
+          <button type="button" class="hchip on" aria-pressed="true">Walk</button>
+          <button type="button" class="hchip" disabled title="Coming soon">Floor plan</button>
+          <button type="button" class="hchip" disabled title="Coming soon">Floors</button>
+          <button type="button" class="hchip" disabled title="Coming soon">Measure</button>
+        </div>
+        <button type="button" class="hchip hero-full" id="hero-full" hidden>Fullscreen</button>
+      </section>`;
+  }
 
   // No 360° photo: show the normal photos in the same place.
   heroPhotos(room) {
