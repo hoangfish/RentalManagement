@@ -120,7 +120,113 @@ export class RoomFormView extends BaseView {
     });
     this.listen(rooms, 'roomSaveFailed', (message, errors) => { this.setBusy2(false); this.showErrors(message, errors); });
 
-    this.
+    this.$('#amenities').addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip');
+      if (!chip) return;
+      const name = chip.dataset.amenity;
+      if (this.#amenities.has(name)) this.#amenities.delete(name); else this.#amenities.add(name);
+      this.paintAmenities();
+    });
+
+    const price = this.$('[name="price"]');
+    price.addEventListener('input', () => this.formatPriceInput(price));
+    const area = this.$('[name="area"]');
+    area.addEventListener('input', () => { area.value = area.value.replace(/[^\d.,]/g, ''); });
+    const people = this.$('[name="maxPeople"]');
+    people.addEventListener('input', () => { people.value = people.value.replace(/\D/g, ''); });
+
+    const input = this.$('#photo-input');
+    input.addEventListener('change', () => { this.addFiles(input.files); input.value = ''; });
+    const grid = this.$('#photo-grid');
+    grid.addEventListener('click', (e) => this.onGridClick(e, input));
+    grid.addEventListener('dragover', (e) => { e.preventDefault(); grid.classList.add('drop'); });
+    grid.addEventListener('dragleave', () => grid.classList.remove('drop'));
+    grid.addEventListener('drop', (e) => {
+      e.preventDefault();
+      grid.classList.remove('drop');
+      if (e.dataTransfer?.files?.length) this.addFiles(e.dataTransfer.files);
+    });
+
+    const panoInput = this.$('#pano-input');
+    panoInput.addEventListener('change', () => { this.setPanorama(panoInput.files[0]); panoInput.value = ''; });
+    const slot = this.$('#pano-slot');
+    slot.addEventListener('click', (e) => {
+      const action = e.target.closest('[data-pano]')?.dataset.pano;
+      if (action === 'pick') panoInput.click();
+      else if (action === 'remove') { this.revokePano(); this.#pano = null; this.#panoLabel = ''; this.#panoError = ''; this.paintPano(); }
+      else if (action === 'preview') this.previewPano();
+    });
+    slot.addEventListener('input', (e) => { if (e.target.matches('[name="panoLabel"]')) this.#panoLabel = e.target.value; });
+    slot.addEventListener('dragover', (e) => { e.preventDefault(); slot.classList.add('drop'); });
+    slot.addEventListener('dragleave', () => slot.classList.remove('drop'));
+    slot.addEventListener('drop', (e) => {
+      e.preventDefault();
+      slot.classList.remove('drop');
+      if (e.dataTransfer?.files?.[0]) this.setPanorama(e.dataTransfer.files[0]);
+    });
+
+    this.$('#room-form').addEventListener('submit', (e) => { e.preventDefault(); this.submit(this.isDraft ? 'publish' : 'save'); });
+    this.$('#actions').addEventListener('click', (e) => {
+      const button = e.target.closest('button[data-intent]');
+      if (button) this.submit(button.dataset.intent);
+    });
+
+    this.paintAmenities();
+    this.paintPhotos();
+    this.paintPano();
+    this.paintActions();
+  }
+
+  destroy() {
+    super.destroy();
+    this.#tour?.close();
+    this.#items.forEach((item) => this.revoke(item));
+    this.revokePano();
+  }
+
+  // ---------- filling / reading the form ----------
+
+  fill(room) {
+    this.#room = room;
+    this.#ready = true;
+    this.title = `Edit room – ${APP_NAME}`;
+    for (const name of ['ownerName', 'title', 'address', 'description']) this.$(`[name="${name}"]`).value = room[name] ?? '';
+    this.$('[name="area"]').value = room.area ?? '';
+    this.$('[name="price"]').value = room.price ? Number(room.price).toLocaleString('en-US') : '';
+    this.$('[name="maxPeople"]').value = room.maxPeople ?? '';
+    this.#amenities = new Set(room.amenities);
+    this.#items = room.photos.map((p) => ({ key: `k${this.#seq++}`, kind: 'existing', id: p.id, url: assetUrl(p.url) }));
+    const pano = room.panoramas?.[0];
+    this.#pano = pano ? { kind: 'existing', id: pano.id, url: assetUrl(pano.url) } : null;
+    this.#panoLabel = pano?.label ?? '';
+    this.$('#load-state').hidden = true;
+    this.$('#room-form').hidden = false;
+    this.paintAmenities();
+    this.paintPhotos();
+    this.paintPano();
+    this.paintActions();
+  }
+
+  readFields() {
+    const value = (name) => this.$(`[name="${name}"]`).value;
+    return {
+      ownerName: value('ownerName'), title: value('title'), address: value('address'),
+      area: value('area'), price: value('price'), maxPeople: value('maxPeople'), description: value('description'),
+    };
+  }
+
+  // 4500000 -> "4,500,000" while typing, keeping the cursor next to the same digit
+  formatPriceInput(el) {
+    const digitsBefore = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, '').length;
+    const digits = el.value.replace(/\D/g, '').slice(0, 10);
+    el.value = digits ? Number(digits).toLocaleString('en-US') : '';
+    let pos = 0;
+    for (let seen = 0; pos < el.value.length && seen < digitsBefore; pos++) if (/\d/.test(el.value[pos])) seen++;
+    el.setSelectionRange?.(pos, pos);
+  }
+
+  // ---------- amenities ----------
+
   paintAmenities() {
     this.$$('#amenities .chip').forEach((chip) => {
       const on = this.#amenities.has(chip.dataset.amenity);

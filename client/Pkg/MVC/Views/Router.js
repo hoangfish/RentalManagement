@@ -9,6 +9,24 @@ export class Router {
   #current = null;
   #currentPath = null;
 
+  constructor(outlet, ctx) {
+    this.outlet = outlet;
+    this.ctx = { ...ctx, router: this };
+    this.previousPath = null;
+  }
+
+  add(path, View, guard = null) {
+    this.#routes.set(path, { View, guard });
+    return this;
+  }
+
+  start() {
+    window.addEventListener('hashchange', () => this.#resolve());
+    this.#resolve();
+  }
+
+  navigate(path, params) {
+    const query = params ? `?${new URLSearchParams(params)}` : '';
     const target = `#${path}${query}`;
     if (window.location.hash === target) this.#resolve();
     else window.location.hash = target;
