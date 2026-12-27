@@ -3,26 +3,7 @@ const { ROLES, PASSWORD_MIN_LENGTH, PASSWORD_MAX_BYTES } = require('./constant')
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\d{10,11}$/;
 
-const normalizeEmail = (v) => String(v ?? '').trim().toLowerCase();
 
-// "+84 912 345 678", "84912345678" and "0912-345-678" all become "0912345678"
-const normalizePhone = (v) => {
-    let p = String(v ?? '').replace(/[\s.\-()]/g, '');
-    if (p.startsWith('+84')) p = '0' + p.slice(3);
-    else if (p.startsWith('84') && p.length >= 11) p = '0' + p.slice(2);
-    return p;
-};
-
-const cleanName = (v) => String(v ?? '').trim().replace(/\s+/g, ' ');
-
-function checkPassword(password, errors) {
-    if (typeof password !== 'string' || password.length === 0) {
-        errors.password = 'Please enter a password';
-    } else if (password.length < PASSWORD_MIN_LENGTH) {
-        errors.password = `Password must be at least ${PASSWORD_MIN_LENGTH} characters`;
-    } else if (Buffer.byteLength(password) > PASSWORD_MAX_BYTES) {
-        errors.password = 'Password is too long';
-    }
 }
 
 function validateRegister(body = {}) {
