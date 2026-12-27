@@ -79,7 +79,126 @@ export class RoomView extends BaseView {
       : '';
 
     this.$('#room-body').innerHTML = `
+      ${panorama ? this.heroPanorama() : this.heroPhotos(room)}
+      <div class="room-info">
+        <section class="pn room-details">
+          <h2>${escapeHtml(room.title)}</h2>
+          <p class="pr room-price-lg">${formatMoney(room.price)} đ/month</p>
+          ${facts ? `<p class="room-facts">${escapeHtml(facts)}</p>` : ''}
+          <p class="lb">Address</p>
+          <p class="room-text">${escapeHtml(room.address)}</p>
+          <p class="lb">Description</p>
+          <p class="room-text desc">${room.description ? escapeHtml(room.description) : '<span class="muted">The landlord has not added a description.</span>'}</p>
+        </section>
+        <section class="pn room-owner">
+          <h3>Landlord</h3>
+          <div class="owner-row">
+            <div class="avatar owner-avatar" aria-hidden="true">${escapeHtml(initialsOf(room.ownerName))}</div>
+            <div>
+              <p class="owner-name">${escapeHtml(room.ownerName)}</p>
+              ${updated ? `<p class="lb">Listing updated ${escapeHtml(updated)}</p>` : ''}
+            </div>
+          </div>
+          <div id="contact">
+            <p class="lb">Phone number</p>
+            <p class="owner-phone" id="owner-phone">Shown when you contact the owner</p>
+            <div class="contact-actions" id="contact-actions">
+              <button type="button" class="btn btn-primary" data-chat>Message</button>
+              <button type="button" class="hchip hchip-lg" data-contact="call">Call</button>
+            </div>
+            <p class="field-error" id="contact-error" role="alert"></p>
+          </div>
+        </section>
+      </div>`;
 
+    if (panorama) this.mountViewer(room, panorama);
+    this.wireHero(room);
+    this.wireContact(room);
+  }
+
+  // ---------- the big area at the top ----------
+
+  heroPanorama() {
+    return `
+      <section class="room-hero" id="hero" aria-label="3D view of the room">
+        <div class="room-hero-view" id="hero-view"></div>
+        <span class="hchip hero-label">${icons.panorama(14)} 3D view – drag to look around</span>
+        <div class="hero-modes" role="group" aria-label="View modes">
+          <button type="button" class="hchip on" aria-pressed="true">Walk</button>
+          <button type="button" class="hchip" disabled title="Coming soon">Floor plan</button>
+          <button type="button" class="hchip" disabled title="Coming soon">Floors</button>
+          <button type="button" class="hchip" disabled title="Coming soon">Measure</button>
+        </div>
+        <button type="button" class="hchip hero-full" id="hero-full" hidden>Fullscreen</button>
+      </section>`;
+  }
+
+  // No 360° photo: show the normal photos in the same place.
+  heroPhotos(room) {
+    const photos = room.photos || [];
+    if (!photos.length) {
+      return '<section class="room-hero room-hero-empty" id="hero"><p>No photos yet</p></section>';
+    }
+    return `
+      <section class="room-hero" id="hero" aria-label="Room photos">
+        <img class="room-hero-img" id="hero-img" src="${escapeHtml(assetUrl(photos[0].url))}" alt="Photo 1 of ${photos.length}">
+        <span class="hchip hero-label">No 3D view yet – photos</span>
+        ${photos.length > 1 ? `<div class="hero-thumbs" id="hero-thumbs">${photos.map((p, i) =>
+          `<button type="button" class="thumb-btn${i === 0 ? ' on' : ''}" data-i="${i}" aria-label="Show photo ${i + 1}"><img src="${escapeHtml(assetUrl(p.url))}" alt=""></button>`).join('')}</div>` : ''}
+        <button type="button" class="hchip hero-full" id="hero-full" hidden>Fullscreen</button>
+      </section>`;
+  }
+
+  mountViewer(room, panorama) {
+    this.#viewer = mountPanoViewer(this.$('#hero-view'), {
+      url: assetUrl(panorama.url),
+      label: panorama.label || room.title,
+      hint: false,           // the "3D view – drag to look around" chip already says it
+      fullscreenTool: false, // the page has its own Fullscreen chip
+    });
+    SearchController.getInstance().recordView3d(room.id); // counts as one "3D view" on the landlord's dashboard
+  }
+
+  wireHero(room) {
+    const hero = this.$('#hero');
+    const full = this.$('#hero-full');
+    if (full && hero.requestFullscreen) {
+      full.hidden = false;
+      full.addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen?.();
+        else hero.requestFullscreen().catch(() => {});
+      });
+    }
+    this.$('#hero-thumbs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.thumb-btn');
+      if (!btn) return;
+      const i = Number(btn.dataset.i);
+      const img = this.$('#hero-img');
+      img.src = assetUrl(room.photos[i].url);
+      img.alt = `Photo ${i + 1} of ${room.photos.length}`;
+      this.$$('#hero-thumbs .thumb-btn').forEach((b) => b.classList.toggle('on', b === btn));
+    });
+  }
+
+  // ---------- contact: shown only when the tenant asks ----------
+
+  wireContact(room) {
+    const search = SearchController.getInstance();
+    const actions = this.$('#contact-actions');
+    const errorBox = this.$('#contact-error');
+
+    actions.addEventListener('click', (e) => {
+      // Message = chat with the landlord inside the app
+      if (e.target.closest('[data-chat]')) { this.ctx.router.navigate(ROUTES.MESSAGES, { room: room.id }); return; }
+      if (!e.target.closest('[data-contact]')) return;
+      errorBox.textContent = '';
+      actions.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      search.loadContact(room.id);
+    });
+
+    this.listen(search, 'contactLoaded', (id, c) => {
+      if (id !== room.id) return;
+      const tel = String(c.phone || '').replace(/[^\d+]/g, '');
       this.$('#owner-phone').innerHTML = tel
         ? `<a href="tel:${escapeHtml(tel)}">${escapeHtml(c.phone)}</a>`
         : '<span class="muted">The owner has not added a phone number</span>';
