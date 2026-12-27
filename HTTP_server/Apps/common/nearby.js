@@ -6,22 +6,7 @@ const { reason } = require('./netError');
 
 
 
-async function ask(endpoint, lat, lng) {
-    const contact = process.env.NOMINATIM_CONTACT || 'dev';
-    const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            Accept: '*/*',
-            'User-Agent': `RoommateFinder/1.0 (${contact})`,
-        },
-        body: new URLSearchParams({ data: buildQuery(lat, lng) }),
-        signal: AbortSignal.timeout(15000),
-    });
-    if (!res.ok) throw new Error(`Overpass responded ${res.status}`);
-    const json = await res.json();
-    return classify(json.elements || []);
-}
+
 
 // Throws if every server fails (callers treat that as "unknown", not as "nothing nearby").
 async function fetchNearby({ lat, lng }) {

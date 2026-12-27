@@ -26,23 +26,6 @@ function parseAmenities(raw, errors) {
     return [...new Set(list)];
 }
 
-// requireAll=false (drafts): only the title is mandatory, but whatever is filled in must be valid.
-function validateRoomInput(body = {}, { requireAll }) {
-    const errors = {};
-    const value = {
-        ownerName: clean(body.ownerName),
-        title: clean(body.title),
-        address: clean(body.address),
-        description: String(body.description ?? '').trim(),
-    };
-
-    if (!value.title) errors.title = 'Please enter a room name / title';
-    else if (value.title.length < 3 || value.title.length > 100) errors.title = 'Title must be 3-100 characters';
-
-    if (requireAll && !value.ownerName) errors.ownerName = 'Please enter the owner’s name';
-    else if (value.ownerName.length > 80) errors.ownerName = 'Owner name is too long';
-
-    if (requireAll && !value.address) errors.address = 'Please enter the room’s address';
     else if (value.address && (value.address.length < 5 || value.address.length > 200)) errors.address = 'Address must be 5-200 characters';
 
     if (value.description.length > 2000) errors.description = 'Description must be under 2000 characters';
