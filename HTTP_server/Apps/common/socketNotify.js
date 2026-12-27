@@ -11,14 +11,7 @@ const internalKey = () =>
 
 // emits: [{ room: 'user:<id>', event: 'chat:message', payload }]
 async function pushToSockets(emits) {
-    try {
-        await fetch(`${socketUrl()}/internal/emit`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-internal-key': internalKey() },
-            body: JSON.stringify({ emits }),
-            signal: AbortSignal.timeout(2000),
-        });
-    } catch {
+
         /* socket server not running: fine */
     }
 }
