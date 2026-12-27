@@ -88,29 +88,7 @@ export class MessagesView extends BaseView {
       toast(message);
     });
 
-    this.start();
-  }
-
-  destroy() {
-    super.destroy();
-    this.#chat.setActive(null);
-  }
-
-  // ---------- opening a chat ----------
-
-  async start() {
-    const chat = this.#chat;
-    const { room, c } = this.params;
-    await chat.loadConversations();
-
-    if (room && this.#isTenant) {
-      const { conversation, message } = await chat.startConversation(room);
-      if (conversation) return this.select(conversation.id);
-      toast(message || 'We could not open this chat');
-    } else if (c) {
-      const conv = chat.getModel().conversation(c) || await chat.fetchConversation(c);
-      if (conv) return this.select(conv.id);
-    }
+    this.start
     // Wide screens: show the newest chat straight away. Phones start on the list.
     const first = chat.getModel().conversations[0];
     if (first && window.matchMedia('(min-width: 900px)').matches) this.select(first.id);
