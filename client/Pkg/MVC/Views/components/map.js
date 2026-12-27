@@ -10,7 +10,16 @@ let leafletPromise = null;
 function loadLeaflet() {
   if (window.L) return Promise.resolve(window.L);
   leafletPromise ||= new Promise((resolve, reject) => {
-
+    const base = new URL('../../../Vendor/leaflet/', import.meta.url);
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = new URL('leaflet.css', base).href;
+    document.head.appendChild(css);
+    const script = document.createElement('script');
+    script.src = new URL('leaflet.js', base).href;
+    script.onload = () => (window.L ? resolve(window.L) : reject(new Error('Leaflet did not start')));
+    script.onerror = () => { leafletPromise = null; reject(new Error('Leaflet could not be loaded')); };
+    document.head.appendChild(script);
   });
   return leafletPromise;
 }

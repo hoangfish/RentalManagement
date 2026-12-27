@@ -48,7 +48,25 @@ export function openTourDialog({ title, panoramas, onClose }) {
     viewer.destroy();
     backdrop.remove();
     // keep the page locked when the room details are still open underneath
+    if (!document.querySelector('.dialog-backdrop')) document.body.classList.remove('no-scroll');
+    previouslyFocused?.focus?.();
+    onClose?.();
+  };
+  // Capture phase on window: Escape closes only this viewer, not the room details underneath it.
+  const onKey = (e) => {
+    if (e.key !== 'Escape') return;
+    e.stopPropagation();
+    if (document.fullscreenElement) return; // the browser leaves full screen first
+    close();
+  };
+  window.addEventListener('keydown', onKey, true);
 
+  $('.tour-close').addEventListener('click', close);
+  backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
+  backdrop.querySelector('.tour-spots')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-i]');
+    if (!btn) return;
+    index = Number(btn.dataset.i);
     backdrop.querySelectorAll('.tour-spots .chip').forEach((c) => c.classList.toggle('on', c === btn));
     viewer.setUrl(spots[index].url);
     paintSpot();
