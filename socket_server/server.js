@@ -45,15 +45,6 @@ function handleInternalEmit(req, res) {
   });
 }
 
-const server = http.createServer((req, res) => {
-  if (req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ success: true, message: 'ok' }));
-  }
-  if (req.method === 'POST' && req.url === '/internal/emit') return handleInternalEmit(req, res);
-  res.writeHead(404);
-  res.end();
-});
 
 const io = new Server(server, { cors: { origin: allowedOrigins } });
 
