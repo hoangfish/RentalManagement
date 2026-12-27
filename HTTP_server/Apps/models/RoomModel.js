@@ -33,7 +33,30 @@ class RoomModel {
         return snap.docs.map(fromDoc);
     }
 
+    // Does not touch updatedAt: this is background data, not an edit by the landlord.
+    static async setNearby(id, nearby) {
+        await col().doc(id).update({ nearby });
+    }
 
+    // Background data too (see RoomController.backfillLocations): do not touch updatedAt.
+    static async setLocation(id, location) {
+        await col().doc(id).update({ location, locationTriedAt: new Date() });
+    }
+
+    static async incrementViews(id) {
+        const ref = col().doc(id);
+        await getDb().runTransaction(async (tx) => {
+            const doc = await tx.get(ref);
+            if (doc.exists) tx.update(ref, { views3d: (doc.data().views3d || 0) + 1 });
+        });
+    }
+
+    // What any signed-in tenant may see: no owner id and no contact details.
+
+
+    // What the landlord sees on their dashboard / edit form
+    static toOwner(room) {
+        return {
             id: room.id,
             title: room.title,
             ownerName: room.ownerName,
