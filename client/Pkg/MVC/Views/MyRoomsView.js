@@ -27,25 +27,7 @@ export class MyRoomsView extends BaseView {
           <section class="card room-list" id="list" aria-live="polite"></section>
         </main>
       </div>`;
-  }
 
-  onMount() {
-    wireAppBar(this);
-    const rooms = RoomController.getInstance();
-    const model = rooms.getRoomModel();
-
-    this.paint(model);
-    this.listen(model, 'changed', () => this.paint(model));
-    this.listen(ChatController.getInstance(), 'unreadChanged', () => this.paintStats(model));
-    this.listen(rooms, 'roomsLoadFailed', (message) => { this.#error = message; this.paint(model); });
-    this.listen(rooms, 'roomsLoaded', () => { this.#error = ''; });
-    this.listen(rooms, 'statusChanged', (room) => toast(`“${room.title}” is now ${STATUS_LABEL[room.status].toLowerCase()}`));
-    this.listen(rooms, 'statusChangeFailed', (message) => { toast(message); this.paint(model); });
-
-    this.$('#list').addEventListener('click', (event) => {
-      const button = event.target.closest('button[data-action]');
-      if (!button) return;
-      if (button.dataset.action === 'retry') {
         this.#error = '';
         this.paint(model);
         rooms.loadMyRooms();
