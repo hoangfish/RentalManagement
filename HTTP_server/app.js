@@ -16,7 +16,28 @@ const { UPLOAD_DIR } = require('./Apps/config/storage');
 
 const app = express();
 
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
+    .split(',').map(s => s.trim()).filter(Boolean);
 
+app.use(compression());
+app.use(helmet());
+app.use(cors({ origin: allowedOrigins }));
+app.use(express.json({ limit: '100kb' }));
+
+const versionOne = (routeName) => `/api/v1/${routeName}`;
+
+app.get(versionOne('health'), (req, res) => res.json({ success: true, message: 'ok' }));
+// Room photos. The client runs on another origin, so images must be allowed cross-origin.
+app.use('/uploads', express.static(UPLOAD_DIR, {
+    maxAge: '7d',
+    immutable: true,
+    index: false,
+    setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'),
+}));
+
+app.use(versionOne('users'), userRoutes);
+app.use(versionOne('rooms'), roomRoutes);
+app.use(versionOne('chat'), chatRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ success: false, message: 'Not found' });
