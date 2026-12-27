@@ -52,69 +52,6 @@ export class UserController extends Emitter {
       role,
     });
 
-    if (response.success) {
-      LOG(LogLevel.INFO, 'Register request successful', TAG);
-      this.#startSession(response.data);
-      this.emit('registerSuccess', this.userModel);
-    } else {
-      LOG(LogLevel.ERROR, `Register failed: ${response.message}`, TAG);
-      this.emit('registerFailed', response.message, response.errors || {});
-    }
-  }
-
-  async loginUser(emailOrPhone, password, role) {
-    const errors = validateLogin({ emailOrPhone, password, role });
-    if (Object.keys(errors).length) {
-      this.emit('loginFailed', firstError(errors), errors);
-      return;
-    }
-
-    const response = await this.http.sendPostRequest(URL_USER_LOGIN, {
-      emailOrPhone: emailOrPhone.trim(),
-      password,
-      role,
-    });
-
-    if (response.success) {
-      LOG(LogLevel.INFO, 'Login successful and user data updated', TAG);
-      this.#startSession(response.data);
-      this.emit('loginSuccess', this.userModel);
-    } else {
-      LOG(LogLevel.ERROR, `Login failed: ${response.message}`, TAG);
-      this.emit('loginFailed', response.message, response.errors || {});
-    }
-  }
-
-  // "Continue with Google": the Google window opens, then the server checks the token and signs us in
-  // (creating the account the first time, with the role chosen on screen).
-  async googleLogin(role) {
-    let accessToken;
-    try {
-      accessToken = await GoogleAuth.signIn();
-    } catch (err) {
-      if (err.cancelled) this.emit('googleCancelled');
-      else this.emit('loginFailed', err.message, {});
-      return;
-    }
-
-    const response = await this.http.sendPostRequest(URL_USER_GOOGLE, { accessToken, role });
-    if (response.success) {
-      LOG(LogLevel.INFO, 'Google login successful', TAG);
-      this.#startSession(response.data);
-      this.emit('loginSuccess', this.userModel);
-    } else {
-      LOG(LogLevel.ERROR, `Google login failed: ${response.message}`, TAG);
-      this.emit('loginFailed', response.message, response.errors || {});
-    }
-  }
-
-  async logoutUser() {
-    // Tell the server (best effort) but always sign out locally.
-    await this.http.sendPostRequest(URL_USER_LOGOUT, {});
-    this.#endSession();
-    LOG(LogLevel.INFO, 'Logout successful', TAG);
-    this.emit('logoutSuccess');
-  }
 
   // Called once at start-up: if a token is stored, check it is still valid.
   async restoreSession() {

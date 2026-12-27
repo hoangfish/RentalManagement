@@ -172,7 +172,149 @@ export function mountPanoViewer(host, { url, label = '', hint: showHint = true, 
     canvas = fresh;
     const view = fresh;
 
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      throw new Error('Your browser cannot show 3D views (WebGL is turned off or not supported)');
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
+    // Very large pictures are shrunk to what this device can really hold (phones: 4096 px wide).
+    const limit = Math.min(renderer.capabilities.maxTextureSize, touchDevice() ? 4096 : 8192);
+    let source = image;
+    if (image.naturalWidth > limit) {
+      const c = document.createElement('canvas');
+      c.width = limit;
+      c.height = Math.round(limit / 2);
+      c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+      source = c;
+    }
+
+    const texture = new THREE.Texture(source);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    texture.needsUpdate = true;
+    const geometry = new THREE.SphereGeometry(500, 80, 50);
+    geometry.scale(-1, 1, 1); // look at the inside of the sphere
+    const material = new THREE.MeshBasicMaterial({ map: texture });
+    const scene = new THREE.Scene();
+    scene.add(new THREE.Mesh(geometry, material));
+    const camera = new THREE.PerspectiveCamera(FOV_DEFAULT, 1, 0.1, 1100);
+
+    // --- view state ---
+    let lon = START_LON;
+    let lat = 0;
+    let fov = FOV_DEFAULT;
+    let fovTarget = FOV_DEFAULT;
+    let velLon = 0;
+    let velLat = 0;
+    let auto = !reducedMotion();
+    let dragging = false;
+    let raf = 0;
+    let last = 0;
+    let lost = false;
+    const pointers = new Map();
+    let pinchStart = 0;
+    let pinchFov = 0;
+    let lastMove = 0;
+
+    const paintAuto = () => { autoBtn.setAttribute('aria-pressed', String(auto)); autoBtn.classList.toggle('on', auto); };
+    paintAuto();
+
+    const render = () => {
+      const phi = THREE.MathUtils.degToRad(90 - lat);
+      const theta = THREE.MathUtils.degToRad(lon);
+      camera.lookAt(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
+      renderer.render(scene, camera);
+    };
+
+    const tick = (now) => {
+      raf = 0;
+      if (destroyed || lost) return;
+      const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      last = now;
+      let moving = dragging;
+
+      if (!dragging) {
+        if (Math.abs(velLon) > 0.05 || Math.abs(velLat) > 0.05) {
+          lon += velLon * dt;
+          lat += velLat * dt;
+          const decay = Math.pow(0.02, dt); // inertia fades out in about a second
+          velLon *= decay;
+          velLat *= decay;
+          moving = true;
+        } else if (auto) {
+          lon += AUTO_SPEED * dt;
+          moving = true;
+        }
+      }
+      if (Math.abs(fovTarget - fov) > 0.05) {
+        fov += (fovTarget - fov) * (1 - Math.pow(0.0005, dt));
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+        moving = true;
+      }
+      lat = clamp(lat, -LAT_LIMIT, LAT_LIMIT);
+      lon = ((lon % 360) + 360) % 360;
+      render();
+      if (moving) request();
+    };
+    const request = () => { if (!raf && !destroyed && !lost) raf = requestAnimationFrame(tick); };
+
+    const resize = () => {
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      request();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+
+    const stopAuto = () => { if (auto) { auto = false; paintAuto(); } };
+    const setZoom = (delta) => { fovTarget = clamp(fovTarget + delta, FOV_MIN, FOV_MAX); request(); };
+    const reset = () => { lon = START_LON; lat = 0; fovTarget = FOV_DEFAULT; velLon = velLat = 0; request(); };
+
+    // --- pointer: drag to look, pinch to zoom ---
+    const degPerPixel = () => camera.fov / Math.max(1, host.clientHeight);
+    const onDown = (e) => {
+      view.setPointerCapture?.(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      stopAuto();
+      hint.hidden = true;
+      velLon = velLat = 0;
+      if (pointers.size === 1) { dragging = true; view.classList.add('grabbing'); }
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinchStart = Math.hypot(a.x - b.x, a.y - b.y);
+        pinchFov = fovTarget;
+        dragging = false;
+      }
+      request();
+    };
+    const onMove = (e) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (pointers.size === 1 && dragging) {
+        const k = degPerPixel();
+        lon -= dx * k;
+        lat += dy * k;
+        // smoothed speed (degrees / second) so a flick keeps turning for a moment
+        const dt = Math.max(0.008, (e.timeStamp - (p.t ?? e.timeStamp - 16)) / 1000);
+        p.t = e.timeStamp;
+        lastMove = e.timeStamp;
+        velLon = velLon * 0.6 + (-dx * k / dt) * 0.4;
+        velLat = velLat * 0.6 + (dy * k / dt) * 0.4;
+        request();
+      } else if (pointers.size === 2 && pinchStart) {
+        const [a, b] = [...pointers.values()];
         const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
         fovTarget = clamp(pinchFov * (pinchStart / dist), FOV_MIN, FOV_MAX);
         request();

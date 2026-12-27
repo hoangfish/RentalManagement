@@ -6,6 +6,40 @@ import { MAP_TILE_SOURCES } from '../../../Common/constant.js';
 const DEFAULT_CENTER = [10.7769, 106.7009]; // Ho Chi Minh City
 const FAIL_AFTER = 4; // this many tiles failing with none loaded = the source is unreachable
 
+let leafletPromise = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve(window.L);
+  leafletPromise ||= new Promise((resolve, reject) => {
+    const base = new URL('../../../Vendor/leaflet/', import.meta.url);
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = new URL('leaflet.css', base).href;
+    document.head.appendChild(css);
+    const script = document.createElement('script');
+    script.src = new URL('leaflet.js', base).href;
+    script.onload = () => (window.L ? resolve(window.L) : reject(new Error('Leaflet did not start')));
+    script.onerror = () => { leafletPromise = null; reject(new Error('Leaflet could not be loaded')); };
+    document.head.appendChild(script);
+  });
+  return leafletPromise;
+}
+
+const pin = (cls) => `<span class="pin ${cls}"></span>`;
+
+export class RoomMap {
+  #el; #onSelect; #L = null; #map = null; #layer = null;
+  #markers = new Map();  // roomId -> marker
+  #pending = null;       // data given before Leaflet finished loading
+  #selected = null;
+  #destroyed = false;
+  #tiles = null;
+  #sourceIndex = 0;
+  #notice = null;
+
+  constructor(el, { onSelect = () => {} } = {}) {
+    this.#el = el;
+    this.#onSelect = onSelect;
+  }
 
   async init() {
     try {
