@@ -229,6 +229,158 @@ export function mountPanoViewer(host, { url, label = '', hint: showHint = true, 
       renderer.render(scene, camera);
     };
 
+    const tick = (now) => {
+      raf = 0;
+      if (destroyed || lost) return;
+      const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      last = now;
+      let moving = dragging;
+
+      if (!dragging) {
+        if (Math.abs(velLon) > 0.05 || Math.abs(velLat) > 0.05) {
+          lon += velLon * dt;
+          lat += velLat * dt;
+          const decay = Math.pow(0.02, dt); // inertia fades out in about a second
+          velLon *= decay;
+          velLat *= decay;
+          moving = true;
+        } else if (auto) {
+          lon += AUTO_SPEED * dt;
+          moving = true;
+        }
+      }
+      if (Math.abs(fovTarget - fov) > 0.05) {
+        fov += (fovTarget - fov) * (1 - Math.pow(0.0005, dt));
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+        moving = true;
+      }
+      lat = clamp(lat, -LAT_LIMIT, LAT_LIMIT);
+      lon = ((lon % 360) + 360) % 360;
+      render();
+      if (moving) request();
+    };
+    const request = () => { if (!raf && !destroyed && !lost) raf = requestAnimationFrame(tick); };
+
+    const resize = () => {
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      request();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+
+    const stopAuto = () => { if (auto) { auto = false; paintAuto(); } };
+    const setZoom = (delta) => { fovTarget = clamp(fovTarget + delta, FOV_MIN, FOV_MAX); request(); };
+    const reset = () => { lon = START_LON; lat = 0; fovTarget = FOV_DEFAULT; velLon = velLat = 0; request(); };
+
+    // --- pointer: drag to look, pinch to zoom ---
+    const degPerPixel = () => camera.fov / Math.max(1, host.clientHeight);
+    const onDown = (e) => {
+      view.setPointerCapture?.(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      stopAuto();
+      hint.hidden = true;
+      velLon = velLat = 0;
+      if (pointers.size === 1) { dragging = true; view.classList.add('grabbing'); }
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinchStart = Math.hypot(a.x - b.x, a.y - b.y);
+        pinchFov = fovTarget;
+        dragging = false;
+      }
+      request();
+    };
+    const onMove = (e) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (pointers.size === 1 && dragging) {
+        const k = degPerPixel();
+        lon -= dx * k;
+        lat += dy * k;
+        // smoothed speed (degrees / second) so a flick keeps turning for a moment
+        const dt = Math.max(0.008, (e.timeStamp - (p.t ?? e.timeStamp - 16)) / 1000);
+        p.t = e.timeStamp;
+        lastMove = e.timeStamp;
+        velLon = velLon * 0.6 + (-dx * k / dt) * 0.4;
+        velLat = velLat * 0.6 + (dy * k / dt) * 0.4;
+        request();
+      } else if (pointers.size === 2 && pinchStart) {
+        const [a, b] = [...pointers.values()];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        fovTarget = clamp(pinchFov * (pinchStart / dist), FOV_MIN, FOV_MAX);
+        request();
+      }
+    };
+    const onUp = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinchStart = 0;
+      if (pointers.size === 0) {
+        dragging = false;
+        view.classList.remove('grabbing');
+        if (e.timeStamp - lastMove > 100) velLon = velLat = 0; // held still before letting go: no flick
+      } else if (pointers.size === 1) {
+        dragging = true; // one finger of a pinch is still down: keep dragging from where it is
+        velLon = velLat = 0;
+      }
+      request();
+    };
+    const onWheel = (e) => {
+      e.preventDefault();
+      stopAuto();
+      setZoom(clamp(e.deltaY, -100, 100) * 0.05);
+    };
+    const onKey = (e) => {
+      const step = 6;
+      const handled = {
+        ArrowLeft: () => { lon -= step; },
+        ArrowRight: () => { lon += step; },
+        ArrowUp: () => { lat += step; },
+        ArrowDown: () => { lat -= step; },
+        '+': () => setZoom(-8), '=': () => setZoom(-8),
+        '-': () => setZoom(8), _: () => setZoom(8),
+        Home: reset,
+      }[e.key];
+      if (!handled) return;
+      e.preventDefault();
+      stopAuto();
+      handled();
+      request();
+    };
+    const onToolClick = (e) => {
+      const btn = e.target.closest('button[data-tool]');
+      if (!btn) return;
+      const tool = btn.dataset.tool;
+      if (tool === 'in') setZoom(-10);
+      else if (tool === 'out') setZoom(10);
+      else if (tool === 'reset') reset();
+      else if (tool === 'auto') { auto = !auto; velLon = velLat = 0; paintAuto(); request(); }
+      else if (tool === 'full') {
+        if (document.fullscreenElement) document.exitFullscreen?.();
+        else fullTarget.requestFullscreen?.().catch(() => {});
+      }
+      if (tool !== 'auto') stopAuto();
+    };
+
+    // The browser can take the GPU away (many tabs, phone locked): say so instead of showing a frozen picture.
+    const onLost = (e) => { e.preventDefault(); lost = true; showError('The 3D view was interrupted. Please try again'); };
+
+    view.addEventListener('pointerdown', onDown);
+    view.addEventListener('pointermove', onMove);
+    view.addEventListener('pointerup', onUp);
+    view.addEventListener('pointercancel', onUp);
+    view.addEventListener('wheel', onWheel, { passive: false });
+    view.addEventListener('keydown', onKey);
+    view.addEventListener('webglcontextlost', onLost);
+    tools.addEventListener('click', onToolClick);
 
     resize();
     request();
