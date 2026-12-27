@@ -11,7 +11,29 @@ const CHECKS = [
     ['Map tiles       (OSM France)', 'https://a.tile.openstreetmap.fr/osmfr/0/0/0.png'],
     ['Map tiles       (Esri)', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/0/0/0'],
 ];
+// Overpass is asked exactly like the app asks it (POST with a tiny query)
+const OVERPASS = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+    'https://overpass.openstreetmap.fr/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+];
 
+(async () => {
+    console.log(`Node ${process.version}, User-Agent: ${UA}\n`);
+    try {
+        const addrs = await dns.lookup('nominatim.openstreetmap.org', { all: true });
+        console.log('DNS nominatim.openstreetmap.org ->', addrs.map((a) => a.address).join(', '), '\n');
+    } catch (err) {
+        console.log('DNS nominatim.openstreetmap.org -> FAILED:', reason(err), '\n');
+    }
+    let okCount = 0;
+    let total = CHECKS.length + OVERPASS.length;
+    for (const [name, url] of CHECKS) {
+        const t = Date.now();
+        try {
+            const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10000) });
+            const good = res.ok;
             if (good) okCount++;
             console.log(`${good ? 'OK  ' : 'FAIL'}  ${name}  HTTP ${res.status}  ${Date.now() - t} ms`);
         } catch (err) {
