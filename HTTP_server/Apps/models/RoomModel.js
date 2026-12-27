@@ -5,6 +5,38 @@ const { getDb } = require('../config/db');
 const { COLLECTIONS, ROOM_STATUS } = require('../common/constant');
 const { photoUrl } = require('../config/storage');
 
+const col = () => getDb().collection(COLLECTIONS.ROOMS);
+const toDate = (v) => (v && typeof v.toDate === 'function' ? v.toDate() : v instanceof Date ? v : null);
+const photosOf = (room) => (room.photos || []).map((p) => ({ id: p.id, url: photoUrl(room.id, p.file) }));
+const panoramasOf = (room) => (room.panoramas || []).map((p) => ({ id: p.id, label: p.label || '', url: photoUrl(room.id, p.file) }));
+const fromDoc = (doc) => (doc.exists ? { id: doc.id, ...doc.data() } : null);
+
+class RoomModel {
+    static newId() { return col().doc().id; }
+
+    static async findById(id) {
+        return fromDoc(await col().doc(String(id)).get());
+    }
+
+    static async update(id, patch) {
+        await col().doc(id).update({ ...patch, updatedAt: new Date() });
+        return RoomModel.findById(id);
+    }
+
+    static async listByOwner(ownerId) {
+        const snap = await col().where('ownerId', '==', ownerId).get();
+        return snap.docs.map(fromDoc);
+    }
+
+    static async listActive() {
+        const snap = await col().where('status', '==', ROOM_STATUS.ACTIVE).limit(1000).get();
+        return snap.docs.map(fromDoc);
+    }
+
+    // Does not touch updatedAt: this is background data, not an edit by the landlord.
+    static async setNearby(id, nearby) {
+        await col().doc(id).update({ nearby });
+    }
 
     // Background data too (see RoomController.backfillLocations): do not touch updatedAt.
     static async setLocation(id, location) {
