@@ -15,33 +15,7 @@ export class RegisterView extends BaseView {
         <section class="auth-card wide" aria-labelledby="register-title">
           <div class="auth-head">
             <h2 id="register-title" class="auth-title">Register</h2>
-            <button type="button" class="icon-btn" id="close-btn" aria-label="Close">${icons.close(26)}</button>
-          </div>
-
-          <form id="register-form" novalidate>
-            ${roleSelector(role)}
-
-            <div class="field-row">
-              ${field({ name: 'firstName', label: 'First name', autocomplete: 'given-name' })}
-              ${field({ name: 'lastName', label: 'Last name', autocomplete: 'family-name' })}
-            </div>
-            ${field({ name: 'phone', type: 'tel', label: 'Phone number', autocomplete: 'tel', inputmode: 'tel' })}
-            ${field({ name: 'email', type: 'email', label: 'Email', autocomplete: 'email', inputmode: 'email' })}
-            ${field({ name: 'password', type: 'password', label: `Password (min. ${PASSWORD_MIN_LENGTH} characters)`, autocomplete: 'new-password' })}
-
-            <p class="form-error" role="alert" hidden></p>
-            <button type="submit" class="btn btn-primary btn-block">Register</button>
-          </form>
-
-          ${socialButtons('Register')}
-          <p class="switch-auth">Already have an account? <a class="link-strong inline" href="#${ROUTES.LOGIN}">Sign in</a></p>
-          ${authFooter()}
-        </section>
-      </main>`;
-  }
-
-  onMount() {
-    const { userController, router } = this.ctx;
+    
     const form = this.$('#register-form');
     const submit = this.$('button[type="submit"]');
 
