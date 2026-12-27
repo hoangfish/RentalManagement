@@ -3,17 +3,7 @@ const asyncHandler = require('../middlewares/async');
 const { signToken } = require('../middlewares/auth');
 const { UserModel } = require('../models/UserModel');
 const { BCRYPT_ROUNDS, ROLES } = require('../common/constant');
-const { validateRegister, validateLogin, firstError } = require('../common/validators');
-const { verifyGoogleAccessToken, googleClientId } = require('../common/google');
-const { AppError } = require('../common/errors');
 
-// Compared against when the account does not exist so that
-// "unknown account" and "wrong password" take the same amount of time.
-const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
-
-const roleLabel = (role) => (role === ROLES.LANDLORD ? 'Rent out a room' : 'Rent a room');
-
-const sendSession = (res, status, message, user) =>
     res.status(status).json({
         success: true,
         message,

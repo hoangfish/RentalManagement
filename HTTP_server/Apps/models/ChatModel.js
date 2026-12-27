@@ -61,52 +61,7 @@ class ChatModel {
     }
 
     // Conversations that have at least one message, newest first.
-    static async listFor(userId) {
-        const snap = await col().where('participants', 'array-contains', userId).limit(200).get();
-        return snap.docs.map(fromDoc)
-            .filter((c) => c.lastMessageAt)
-            .sort((a, b) => toDate(b.lastMessageAt) - toDate(a.lastMessageAt));
-    }
-
-    static async rooms(roomIds) {
-        const ids = [...new Set(roomIds)];
-        if (!ids.length) return new Map();
-        const refs = ids.map((id) => getDb().collection(COLLECTIONS.ROOMS).doc(id));
-        const docs = await getDb().getAll(...refs);
-        return new Map(docs.filter((d) => d.exists).map((d) => [d.id, { id: d.id, ...d.data() }]));
-    }
-
-    static async messages(conversationId_, { before } = {}) {
-        let q = col().doc(conversationId_).collection('messages').orderBy('createdAt', 'desc');
-        if (before) q = q.startAfter(new Date(before));
-        const snap = await q.limit(MESSAGES_PAGE).get();
-        const list = snap.docs.map((d) => ChatModel.messageToPublic(conversationId_, { id: d.id, ...d.data() })).reverse();
-        return { messages: list, hasMore: snap.size === MESSAGES_PAGE };
-    }
-
-    static async addMessage(conv, senderId, text) {
-        const otherId = conv.participants.find((p) => p !== senderId);
-        const convRef = col().doc(conv.id);
-        const msgRef = convRef.collection('messages').doc();
-        const now = new Date();
-        const message = { senderId, text, createdAt: now };
-        const batch = getDb().batch();
-        batch.set(msgRef, message);
-        batch.update(convRef, {
-            lastMessage: { text: text.slice(0, 200), senderId, createdAt: now },
-            lastMessageAt: now,
-            [`unread.${otherId}`]: FieldValue.increment(1),
-            [`unread.${senderId}`]: 0,
-        });
-        await batch.commit();
-        const unread = { ...(conv.unread || {}), [otherId]: ((conv.unread || {})[otherId] || 0) + 1, [senderId]: 0 };
-        const updated = { ...conv, lastMessage: { text: text.slice(0, 200), senderId, createdAt: now }, lastMessageAt: now, unread };
-        return { message: ChatModel.messageToPublic(conv.id, { id: msgRef.id, ...message }), conversation: updated, otherId };
-    }
-
-    static async markRead(conv, userId) {
-        if (!(conv.unread && conv.unread[userId])) return;
-        await col().doc(conv.id).update({ [`unread.${userId}`]: 0 });
+    static a
     }
 
     static messageToPublic(conversationId_, m) {
