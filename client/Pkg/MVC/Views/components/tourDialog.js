@@ -16,7 +16,32 @@ export function openTourDialog({ title, panoramas, onClose }) {
   }));
   let index = 0;
 
+  const backdrop = document.createElement('div');
+  backdrop.className = 'tour-backdrop';
+  backdrop.innerHTML = `
+    <div class="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+      <header class="tour-head">
+        <div class="tour-titles">
+          <h2 id="tour-title">${escapeHtml(title || 'Room')}</h2>
+          <p class="tour-spot" id="tour-spot"></p>
+        </div>
+        <button type="button" class="icon-btn tour-close" aria-label="Close 3D view">${icons.close(22)}</button>
+      </header>
+      ${spots.length > 1 ? `<nav class="tour-spots" aria-label="Spots in this room">${spots.map((s, i) =>
+        `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-i="${i}">${escapeHtml(s.label)}</button>`).join('')}</nav>` : ''}
+      <div class="tour-stage"></div>
+    </div>`;
+  document.body.appendChild(backdrop);
+  document.body.classList.add('no-scroll');
 
+  const $ = (s) => backdrop.querySelector(s);
+  const viewer = mountPanoViewer($('.tour-stage'), { url: spots[0].url, label: spots[0].label });
+  const paintSpot = () => { $('#tour-spot').textContent = spots.length > 1 ? spots[index].label : ''; };
+  paintSpot();
+
+  let closed = false;
+  const close = () => {
+    if (closed) return;
     closed = true;
     window.removeEventListener('keydown', onKey, true);
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});

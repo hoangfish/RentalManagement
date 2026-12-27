@@ -6,7 +6,45 @@ import { openTourDialog } from './tourDialog.js';
 
 // Room details: photo gallery, facts, the 360° "View 3D" button and "show contact details".
 // Returns { close } so the caller can close it when leaving the page.
+export function openRoomDialog({ room, controller, center }) {
+  const panoramas = room.panoramas || [];
+  const has3d = panoramas.length > 0;
+  const previouslyFocused = document.activeElement;
+  const backdrop = document.createElement('div');
+  backdrop.className = 'dialog-backdrop';
 
+  const photos = room.photos.map((p) => assetUrl(p.url));
+  const facts = [
+    room.distanceKm != null && center ? `${center.approximate ? '~' : ''}${formatDistance(room.distanceKm)} from your address` : '',
+    room.area ? `${room.area} m²` : '',
+    room.maxPeople ? `up to ${room.maxPeople} ${room.maxPeople === 1 ? 'person' : 'people'}` : '',
+  ].filter(Boolean).join(' • ');
+  const tags = [...room.amenities, ...room.nearby.map((n) => NEARBY_LABEL[n]).filter(Boolean)];
+
+  backdrop.innerHTML = `
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+      <button type="button" class="icon-btn dialog-close" aria-label="Close">×</button>
+      <div class="dialog-gallery">
+        <div class="dialog-main">
+          ${photos.length ? `<img id="dlg-main" src="${escapeHtml(photos[0])}" alt="Photo 1 of ${photos.length}">` : '<span class="muted">No photos</span>'}
+          ${has3d ? `<button type="button" class="view3d-btn" id="view3d-btn">${icons.panorama(20)} View in 3D (360°)</button>` : ''}
+        </div>
+        <div class="dialog-thumbs">${photos.map((src, i) =>
+          `<button type="button" class="thumb-btn${i === 0 ? ' on' : ''}" data-i="${i}" aria-label="Show photo ${i + 1}"><img src="${escapeHtml(src)}" alt=""></button>`).join('')}</div>
+      </div>
+      <div class="dialog-body">
+        <h2 id="dlg-title">${escapeHtml(room.title)}</h2>
+        <p class="room-price">${formatMoney(room.price)} đ/month</p>
+        <p class="muted">${escapeHtml(room.address)}</p>
+        <p>${escapeHtml(facts)}</p>
+        ${tags.length ? `<div class="chips static">${tags.map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+        ${room.description ? `<p class="dialog-desc">${escapeHtml(room.description)}</p>` : ''}
+        ${has3d
+          ? `<button type="button" class="btn btn-outline" id="view3d-btn2">${icons.panorama(18)} Look around in 3D</button>`
+          : '<div class="photo-status">The owner has not added a 3D (360°) view of this room yet. Browse the photos above.</div>'}
+        <div class="contact" id="contact">
+          <button type="button" class="btn btn-primary" id="contact-btn">Show contact details</button>
+        </div>
       </div>
     </div>`;
   document.body.appendChild(backdrop);
