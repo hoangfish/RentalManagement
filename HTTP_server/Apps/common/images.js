@@ -18,7 +18,73 @@ function sniffType(buf) {
 
 // Reads { width, height } from the file header without decoding the picture (no image library needed).
 // Returns null when the header cannot be understood.
+async function readImageSize(filePath) {
+    const handle = await fs.promises.open(filePath, 'r');
+    try {
+        const { size: fileSize } = await handle.stat();
+        const read = async (length, position) => {
+            if (position + length > fileSize) return null;
+            const buf = Buffer.alloc(length);
+            const { bytesRead } = await handle.read(buf, 0, length, position);
+            return bytesRead === length ? buf : null;
+        };
 
+        const head = await read(12, 0);
+        if (!head) return null;
+        const type = sniffType(head);
+
+        if (type === 'png') {
+            const ihdr = await read(8, 16);
+            return ihdr ? { width: ihdr.readUInt32BE(0), height: ihdr.readUInt32BE(4) } : null;
+        }
+
+        if (type === 'webp') {
+            const chunk = await read(16, 12); // fourcc(4) size(4) + first 8 bytes of the chunk
+            if (!chunk) return null;
+            const fourcc = chunk.toString('ascii', 0, 4);
+            if (fourcc === 'VP8X') {
+                const dims = await read(6, 24);
+                return dims ? { width: 1 + dims.readUIntLE(0, 3), height: 1 + dims.readUIntLE(3, 3) } : null;
+            }
+            if (fourcc === 'VP8L') {
+                const bits = await read(4, 21); // after the 0x2f signature byte
+                if (!bits) return null;
+                const v = bits.readUInt32LE(0);
+                return { width: (v & 0x3fff) + 1, height: ((v >> 14) & 0x3fff) + 1 };
+            }
+            if (fourcc === 'VP8 ') {
+                const frame = await read(10, 20); // frame tag(3) start code(3) width(2) height(2)
+                if (!frame || frame[3] !== 0x9d || frame[4] !== 0x01 || frame[5] !== 0x2a) return null;
+                return { width: frame.readUInt16LE(6) & 0x3fff, height: frame.readUInt16LE(8) & 0x3fff };
+            }
+            return null;
+        }
+
+        if (type === 'jpeg') {
+            // Walk the marker segments until a "start of frame" one (it holds the size).
+            let pos = 2;
+            while (pos + 4 <= fileSize) {
+                const seg = await read(4, pos);
+                if (!seg || seg[0] !== 0xff) return null;
+                const marker = seg[1];
+                if (marker === 0xff) { pos += 1; continue; }                       // padding
+                if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { pos += 2; continue; } // no length
+                const length = seg.readUInt16BE(2);
+                const isFrame = marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
+                if (isFrame) {
+                    // marker(2) length(2) precision(1) height(2) width(2)
+                    const frame = await read(4, pos + 5);
+                    return frame ? { height: frame.readUInt16BE(0), width: frame.readUInt16BE(2) } : null;
+                }
+                if (marker === 0xda) return null; // image data began without a frame header
+                pos += 2 + length;
+            }
+        }
+        return null;
+    } finally {
+        await handle.close();
+    }
+}
 
 async function looksLikeImage(file) {
     const handle = await fs.promises.open(file.path, 'r');
