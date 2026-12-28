@@ -134,14 +134,15 @@ function buildPanoramas(plan, existing, files) {
     const seen = new Set();
     let next = 0;
     const panoramas = plan.map((item, i) => {
+        const links = item.links.filter((l) => l.to >= 0 && l.to < plan.length && l.to !== i);
         const label = item.label || `Spot ${i + 1}`;
         if (item.id === 'new') {
             if (next >= files.length) throw bad('360° photo list is invalid');
-            return { id: randomUUID().slice(0, 12), file: files[next++].filename, label };
+            return { id: randomUUID().slice(0, 12), file: files[next++].filename, label, links };
         }
         if (!byId.has(item.id) || seen.has(item.id)) throw bad('360° photo list is invalid');
         seen.add(item.id);
-        return { ...byId.get(item.id), label };
+        return { ...byId.get(item.id), label, links };
     });
     if (next !== files.length) throw bad('360° photo list is invalid');
     return { panoramas, removed: existing.filter((p) => !seen.has(p.id)) };
@@ -170,6 +171,8 @@ const createRoom = asyncHandler(async (req, res) => {
             id: req.roomId,
             ownerId: req.user.id,
             ...value,
+            listingType: req.user.role === 'student' ? 'shared' : 'rental',
+            expectations: String(req.body.expectations ?? '').trim().slice(0, 1000),
             ownerName: value.ownerName || `${req.user.firstName} ${req.user.lastName}`,
             location,
             photos,
@@ -222,6 +225,7 @@ const updateRoom = asyncHandler(async (req, res) => {
 
         const updated = await RoomModel.update(room.id, {
             ...value,
+            expectations: String(req.body.expectations ?? room.expectations ?? '').trim().slice(0, 1000),
             ownerName: value.ownerName || room.ownerName,
             location,
             photos,
@@ -360,6 +364,12 @@ const findVisibleRoom = async (id) => {
     return room;
 };
 
+// One visible room, for the tenant's room page (#/room?id=...). No owner id, no contact details.
+const getRoomDetails = asyncHandler(async (req, res) => {
+    const room = await findVisibleRoom(req.params.id);
+    res.json({ success: true, data: { room: RoomModel.toPublic(room) } });
+});
+
 // Counts a tenant opening the "View 3D" preview (shown on the landlord's dashboard).
 const recordView3d = asyncHandler(async (req, res) => {
     const room = await findVisibleRoom(req.params.id);
@@ -372,7 +382,16 @@ const getContact = asyncHandler(async (req, res) => {
     const room = await findVisibleRoom(req.params.id);
     const owner = await UserModel.findById(room.ownerId);
     if (!owner) throw new AppError(404, 'Owner not found');
-    res.json({ success: true, data: { ownerName: room.ownerName, phone: owner.phone, email: owner.email } });
+    res.json({ success: true, data: { ownerName: room.ownerName, phone: owner.phone || '', email: owner.email } });
 });
 
-module.exports = { createRoom, updateRoom, setRoomStatus, getMyRooms, getMyRoom, searchRooms, recordView3d, getContact };
+const deleteRoom = asyncHandler(async (req, res) => {
+    await getDb().collection(COLLECTIONS.ROOMS).doc(req.room.id).delete();
+    const fs = require('fs/promises'), path = require('path');
+    await fs.rm(path.join(require('../config/storage').UPLOAD_DIR, 'rooms', req.room.id), { recursive: true, force: true });
+    res.json({ success: true, message: 'Listing deleted' });
+});
+const { getDb } = require('../config/db');
+const { COLLECTIONS } = require('../common/constant');
+
+module.exports = { deleteRoom, createRoom, updateRoom, setRoomStatus, getMyRooms, getMyRoom, searchRooms, getRoomDetails, recordView3d, getContact };

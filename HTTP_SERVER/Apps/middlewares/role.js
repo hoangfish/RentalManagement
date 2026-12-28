@@ -19,6 +19,7 @@ const loadOwnedRoom = asyncHandler(async (req, res, next) => {
     if (!SAFE_ID.test(req.params.id)) throw new AppError(404, 'Room not found');
     const room = await RoomModel.findById(req.params.id);
     if (!room || room.ownerId !== req.user.id) throw new AppError(404, 'Room not found');
+    if (room.blocked && req.method !== 'GET') throw new AppError(403, 'This listing was blocked by an admin');
     req.room = room;
     next();
 });

@@ -59,6 +59,9 @@ function validateRoomInput(body = {}, { requireAll }) {
         else value[field] = n;
     }
 
+    for (const [key, max] of [['deposit', 100], ['houseRules', 1000], ['availableFrom', 10]]) {
+        value[key] = String(body[key] ?? '').trim().slice(0, max);
+    }
     value.amenities = parseAmenities(body.amenities, errors);
     return { errors, value };
 }
@@ -86,7 +89,10 @@ function parsePanoramaPlan(raw) {
             if (!item || typeof item !== 'object' || typeof item.id !== 'string') return undefined;
             const label = clean(item.label ?? '');
             if (label.length > PANORAMA_LABEL_MAX) return { tooLong: true };
-            plan.push({ id: item.id, label });
+            const links = (Array.isArray(item.links) ? item.links : []).slice(0, 20)
+                .filter((l) => l && Number.isInteger(l.to) && Number.isFinite(l.yaw) && Number.isFinite(l.pitch))
+                .map(({ to, yaw, pitch }) => ({ to, yaw, pitch }));
+            plan.push({ id: item.id, label, links });
         }
         return plan;
     } catch { return undefined; }
