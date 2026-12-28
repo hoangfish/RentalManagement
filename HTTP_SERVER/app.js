@@ -38,6 +38,9 @@ app.use('/uploads', express.static(UPLOAD_DIR, {
 app.use(versionOne('users'), userRoutes);
 app.use(versionOne('rooms'), roomRoutes);
 app.use(versionOne('chat'), chatRoutes);
+app.use('/api/v1', require('./Apps/routes/ModerationRoute'));
+app.use('/api/v1', require('./Apps/routes/SeekerRoute'));
+app.use('/api/v1', require('./Apps/routes/MatchRoute'));
 
 app.use((req, res) => {
     res.status(404).json({ success: false, message: 'Not found' });
@@ -50,7 +53,7 @@ app.use((err, req, res, next) => {
     if (err.name === 'MulterError') {
         const pano = err.field === 'panoramas';
         const message = err.code === 'LIMIT_FILE_SIZE' ? 'A file is too large (photos: up to 10 MB, 360° photo: up to 25 MB)'
-            : pano && (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') ? 'You can add one 360° photo for now'
+            : pano && (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') ? 'You can add at most 10 360° photos'
             : err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE' ? 'You can upload at most 20 photos'
             : 'Upload failed';
         const key = pano ? 'panoramas' : 'photos';

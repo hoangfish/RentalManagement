@@ -20,6 +20,8 @@ function checkPassword(password, errors) {
         errors.password = 'Please enter a password';
     } else if (password.length < PASSWORD_MIN_LENGTH) {
         errors.password = `Password must be at least ${PASSWORD_MIN_LENGTH} characters`;
+    } else if (!/\p{L}/u.test(password) || !/\d/.test(password)) {
+        errors.password = 'Password needs both letters and digits';
     } else if (Buffer.byteLength(password) > PASSWORD_MAX_BYTES) {
         errors.password = 'Password is too long';
     }
@@ -67,4 +69,4 @@ function validateLogin(body = {}) {
 
 const firstError = (errors) => Object.values(errors)[0];
 
-module.exports = { normalizeEmail, normalizePhone, validateRegister, validateLogin, firstError };
+module.exports = { checkPassword, cleanName, PHONE_RE, normalizeEmail, normalizePhone, validateRegister, validateLogin, firstError };

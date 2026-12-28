@@ -7,7 +7,7 @@ const { restrictTo, assignRoomId, loadOwnedRoom } = require('../middlewares/role
 const { uploadRoomFiles } = require('../config/storage');
 const { ROLES } = require('../common/constant');
 
-const landlord = restrictTo(ROLES.LANDLORD);
+const landlord = restrictTo(ROLES.LANDLORD, ROLES.STUDENT);
 const tenant = restrictTo(ROLES.TENANT);
 
 // Each search can call the free map services, so keep it modest per IP.
@@ -28,6 +28,7 @@ router.get('/:id/contact', tenant, C.getContact);
 router.get('/mine', landlord, C.getMyRooms);
 router.post('/', landlord, assignRoomId, uploadRoomFiles, C.createRoom);
 router.get('/:id', landlord, loadOwnedRoom, C.getMyRoom);
+router.delete('/:id', landlord, loadOwnedRoom, C.deleteRoom);
 router.patch('/:id/status', landlord, loadOwnedRoom, C.setRoomStatus);
 router.patch('/:id', landlord, loadOwnedRoom, uploadRoomFiles, C.updateRoom);
 

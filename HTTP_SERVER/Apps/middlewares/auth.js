@@ -31,6 +31,7 @@ const protect = asyncHandler(async (req, res, next) => {
 
     const user = await UserModel.findById(payload.sub);
     if (!user) throw new AppError(401, 'Account no longer exists');
+    if (user.suspended) throw new AppError(401, 'This account is suspended');
     req.user = user;
     next();
 });

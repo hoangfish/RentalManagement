@@ -8,11 +8,19 @@ const { photoUrl } = require('../config/storage');
 const col = () => getDb().collection(COLLECTIONS.ROOMS);
 const toDate = (v) => (v && typeof v.toDate === 'function' ? v.toDate() : v instanceof Date ? v : null);
 const photosOf = (room) => (room.photos || []).map((p) => ({ id: p.id, url: photoUrl(room.id, p.file) }));
-const panoramasOf = (room) => (room.panoramas || []).map((p) => ({ id: p.id, label: p.label || '', url: photoUrl(room.id, p.file) }));
+const panoramasOf = (room) => (room.panoramas || []).map((p) => ({ id: p.id, label: p.label || '', links: p.links || [], url: photoUrl(room.id, p.file) }));
 const fromDoc = (doc) => (doc.exists ? { id: doc.id, ...doc.data() } : null);
 
 class RoomModel {
     static newId() { return col().doc().id; }
+
+    static async create(room) {
+        const now = new Date();
+        const { id, ...rest } = room;
+        const data = { ...rest, views3d: 0, createdAt: now, updatedAt: now };
+        await col().doc(id).set(data);
+        return { id, ...data };
+    }
 
     static async findById(id) {
         return fromDoc(await col().doc(String(id)).get());
@@ -52,7 +60,29 @@ class RoomModel {
     }
 
     // What any signed-in tenant may see: no owner id and no contact details.
-
+    static toPublic(room) {
+        return {
+            id: room.id,
+            title: room.title,
+            ownerName: room.ownerName,
+            address: room.address,
+            location: room.location || null,
+            area: room.area,
+            price: room.price,
+            maxPeople: room.maxPeople,
+            description: room.description || '',
+            amenities: room.amenities || [],
+            listingType: room.listingType || 'rental',
+            expectations: room.expectations || '',
+            deposit: room.deposit || '',
+            houseRules: room.houseRules || '',
+            availableFrom: room.availableFrom || '',
+            nearby: room.nearby || [],
+            photos: photosOf(room),
+            panoramas: panoramasOf(room),
+            updatedAt: toDate(room.updatedAt)?.toISOString() ?? null,
+        };
+    }
 
     // What the landlord sees on their dashboard / edit form
     static toOwner(room) {
@@ -67,6 +97,11 @@ class RoomModel {
             maxPeople: room.maxPeople,
             description: room.description || '',
             amenities: room.amenities || [],
+            listingType: room.listingType || 'rental',
+            expectations: room.expectations || '',
+            deposit: room.deposit || '',
+            houseRules: room.houseRules || '',
+            availableFrom: room.availableFrom || '',
             nearby: room.nearby || [],
             photos: photosOf(room),
             panoramas: panoramasOf(room),

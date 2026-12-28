@@ -3,7 +3,7 @@ const asyncHandler = require('../middlewares/async');
 const { signToken } = require('../middlewares/auth');
 const { UserModel } = require('../models/UserModel');
 const { BCRYPT_ROUNDS, ROLES } = require('../common/constant');
-const { validateRegister, validateLogin, firstError } = require('../common/validators');
+const { validateRegister, validateLogin, firstError, checkPassword, cleanName, normalizePhone, PHONE_RE } = require('../common/validators');
 const { verifyGoogleAccessToken, googleClientId } = require('../common/google');
 const { AppError } = require('../common/errors');
 
@@ -11,7 +11,7 @@ const { AppError } = require('../common/errors');
 // "unknown account" and "wrong password" take the same amount of time.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
 
-const roleLabel = (role) => (role === ROLES.LANDLORD ? 'Rent out a room' : 'Rent a room');
+const roleLabel = (role) => ({ landlord: 'Rent out a room', student: 'Share my room' }[role] || 'Rent a room');
 
 const sendSession = (res, status, message, user) =>
     res.status(status).json({
@@ -53,7 +53,8 @@ const loginUser = asyncHandler(async (req, res) => {
     }
 
     // Only reveal the account's role once the password is proven correct.
-    if (user.role !== value.role) {
+    if (user.suspended) throw new AppError(403, 'This account is suspended');
+    if (user.role !== 'admin' && user.role !== value.role) {
         return res.status(403).json({
             success: false,
             message: `This account is registered to "${roleLabel(user.role)}". Please select that option to sign in`,
@@ -88,7 +89,8 @@ const googleLogin = asyncHandler(async (req, res) => {
 
     let user = await UserModel.findByIdentifier(profile.email, true);
     if (user) {
-        if (user.role !== role) {
+        if (user.suspended) throw new AppError(403, 'This account is suspended');
+        if (user.role !== 'admin' && user.role !== role) {
             throw new AppError(403, `This account is registered to "${roleLabel(user.role)}". Please select that option to sign in`);
         }
         if (user.googleId && user.googleId !== profile.sub) {
@@ -108,4 +110,27 @@ const googleLogin = asyncHandler(async (req, res) => {
     sendSession(res, 201, 'Registration successful', user);
 });
 
-module.exports = { registerUser, loginUser, logoutUser, getMe, getConfig, googleLogin };
+const updateProfile = asyncHandler(async (req, res) => {
+    const firstName = cleanName(req.body?.firstName);
+    const lastName = cleanName(req.body?.lastName);
+    const phone = normalizePhone(req.body?.phone);
+    if (!firstName || !lastName || firstName.length > 50 || lastName.length > 50) throw new AppError(400, 'Please enter your first and last name (50 characters at most)');
+    // Google accounts may stay without a phone number
+    if (phone ? !PHONE_RE.test(phone) : req.user.phone) throw new AppError(400, 'Phone number must be 10-11 digits');
+    const user = await UserModel.updateProfile(req.user, { firstName, lastName, phone });
+    res.json({ success: true, message: 'Profile saved', data: { user: UserModel.toPublic(user) } });
+});
+
+const changePassword = asyncHandler(async (req, res) => {
+    const { currentPassword, newPassword } = req.body || {};
+    if (req.user.passwordHash && !(await bcrypt.compare(String(currentPassword ?? ''), req.user.passwordHash))) {
+        throw new AppError(400, 'Current password is incorrect');
+    }
+    const errors = {};
+    checkPassword(newPassword, errors);
+    if (errors.password) throw new AppError(400, errors.password);
+    await UserModel.setPassword(req.user.id, await bcrypt.hash(newPassword, BCRYPT_ROUNDS));
+    res.json({ success: true, message: 'Password changed' });
+});
+
+module.exports = { updateProfile, changePassword, registerUser, loginUser, logoutUser, getMe, getConfig, googleLogin };
