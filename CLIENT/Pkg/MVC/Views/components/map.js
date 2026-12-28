@@ -118,10 +118,10 @@ export class RoomMap {
       points.push(at);
     }
 
-    if (circle) this.#map.fitBounds(circle.getBounds(), { padding: [20, 20], maxZoom: 16 });
-    else if (points.length > 1) this.#map.fitBounds(points, { padding: [40, 40], maxZoom: 16 });
-    else if (points.length === 1) this.#map.setView(points[0], 15);
-    else this.#map.setView(DEFAULT_CENTER, 12);
+    if (circle) this.#map.fitBounds(circle.getBounds(), { padding: [20, 20], maxZoom: 16, animate: false });
+    else if (points.length > 1) this.#map.fitBounds(points, { padding: [40, 40], maxZoom: 16, animate: false });
+    else if (points.length === 1) this.#map.setView(points[0], 15, { animate: false });
+    else this.#map.setView(DEFAULT_CENTER, 12, { animate: false });
   }
 
   #highlight(id) {
@@ -143,6 +143,11 @@ export class RoomMap {
   destroy() {
     this.#destroyed = true;
     this.#notice?.remove();
+    // Stop running pan/zoom animations first: leaving the page quickly must not leave Leaflet drawing on a removed map.
+    this.#map?.stop?.();
+    // Leaflet's zoom animation leaves a 250 ms timer that still runs after remove() and throws; neutralise it.
+    if (this.#map) this.#map._onZoomTransitionEnd = () => {};
+    this.#map?.off?.();
     this.#map?.remove();
     this.#map = null;
   }

@@ -1,7 +1,7 @@
 import { BaseView } from './BaseView.js';
 import { ROUTES, ROLES, APP_NAME } from '../../Common/constant.js';
 import { PASSWORD_MIN_LENGTH } from '../../Common/validators.js';
-import { roleSelector, socialButtons, authFooter, field } from './components/authParts.js';
+import { roleSelector, socialButtons, authFooter, field, bindGoogleButton } from './components/authParts.js';
 import { icons } from './components/icons.js';
 import { toast } from './components/toast.js';
 
@@ -47,6 +47,7 @@ export class RegisterView extends BaseView {
 
     this.$('#close-btn').addEventListener('click', () => router.back());
     this.bindSocialButtons(toast, 'Registering');
+    bindGoogleButton(this, toast);
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();

@@ -55,8 +55,8 @@ export class RoomController extends Emitter {
   //   { kind: 'new', blob, name, label }    – picked just now
   // intent: 'draft' | 'publish' | 'save'
   // requireAll: true when the room must be complete (publishing, or editing a room that is already posted)
-  async saveRoom({ id = null, intent, requireAll, fields, amenities, photos, panorama = null }) {
-    const errors = validateRoom(fields, { publish: requireAll, photoCount: photos.length, panoramaLabel: panorama?.label });
+  async saveRoom({ id = null, intent, requireAll, fields, amenities, photos, panoramas = [] }) {
+    const errors = validateRoom(fields, { publish: requireAll, photoCount: photos.length, panoramaLabel: panoramas.map((p) => p.label).sort((a, b) => b.length - a.length)[0] });
     if (Object.keys(errors).length) {
       this.emit('roomSaveFailed', firstError(errors), errors);
       return;
@@ -69,10 +69,9 @@ export class RoomController extends Emitter {
     form.append('photoOrder', JSON.stringify(photos.map((p) => (p.kind === 'existing' ? p.id : 'new'))));
     for (const p of photos) if (p.kind === 'new') form.append('photos', p.blob, p.name);
     // The 360° list is always sent so removing it works too (an empty list = no 360° photo).
-    form.append('panoramaPlan', JSON.stringify(panorama
-      ? [{ id: panorama.kind === 'existing' ? panorama.id : 'new', label: String(panorama.label ?? '').trim() }]
-      : []));
-    if (panorama?.kind === 'new') form.append('panoramas', panorama.blob, panorama.name);
+    form.append('panoramaPlan', JSON.stringify(panoramas.map((p) => (
+      { id: p.kind === 'existing' ? p.id : 'new', label: String(p.label ?? '').trim(), links: p.links }))));
+    for (const p of panoramas) if (p.kind === 'new') form.append('panoramas', p.blob, p.name);
 
     const response = id
       ? await this.http.sendFormRequest('PATCH', `${URL_ROOMS}/${encodeURIComponent(id)}`, form)

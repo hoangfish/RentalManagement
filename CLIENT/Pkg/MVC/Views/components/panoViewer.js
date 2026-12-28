@@ -2,7 +2,9 @@
 // is wrapped on the inside of a sphere and the camera sits in the middle, so the tenant can look
 // around like standing in the room.
 //
-//   const viewer = mountPanoViewer(hostElement, { url, label });
+//   const viewer = mountPanoViewer(hostElement, { url, label, hint, fullscreenTool });
+//     hint: false hides the "Drag to look around" tip;  fullscreenTool: false hides the built-in full-screen button
+//     (the room page has its own "Fullscreen" chip).
 //   viewer.setUrl(otherUrl)   // switch to another spot (used later when several 360° photos are linked)
 //   viewer.destroy();         // always call this when the host goes away (frees the GPU memory)
 //
@@ -29,12 +31,15 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const touchDevice = () => window.matchMedia?.('(pointer: coarse)').matches;
 
-export function mountPanoViewer(host, { url, label = '' } = {}) {
+export function mountPanoViewer(host, { url, label = '', hint: showHint = true, fullscreenTool = true, links = [], onNavigate, onPick } = {}) {
   let destroyed = false;
   let currentUrl = url;
+  let currentLinks = links;
   let session = null; // everything that belongs to the photo being shown (see start())
 
   host.classList.add('pano');
+  host.classList.toggle('no-hint', !showHint);
+  host.classList.toggle('no-full', !fullscreenTool);
   host.innerHTML = `
     <canvas class="pano-canvas" tabindex="0"
       aria-label="360° view${label ? ` of ${escapeHtml(label)}` : ''}. Drag to look around, scroll to zoom, use the arrow keys to turn."></canvas>
@@ -144,12 +149,32 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
       bar.style.width = '100%';
       const image = await decodePhoto(blob);
       if (session !== mine) return;
-      mine.dispose = build(THREE, image);
+      mine.dispose = build(THREE, image, mine);
       showReady();
     } catch (err) {
       if (session !== mine || err?.name === 'AbortError') return;
       console.error('360° viewer:', err);
       showError(err.message || 'Something went wrong while opening the 360° photo');
+    }
+  }
+
+  // Street View style move: keep showing this sphere until the next photo is ready, then glide into it.
+  async function walk({ url: src, link, links: nextLinks, back }) {
+    const mine = session;
+    if (!mine?.walk || mine.walking) return false;
+    mine.walking = true;
+    try {
+      const THREE = await loadThree();
+      const image = await decodePhoto(await downloadPhoto(src, mine.abort.signal, () => {}));
+      if (session !== mine) return false;
+      currentUrl = src;
+      await mine.walk(image, link, nextLinks, back);
+      return true;
+    } catch (err) {
+      if (err?.name !== 'AbortError') console.error('360° viewer:', err);
+      return false;
+    } finally {
+      mine.walking = false;
     }
   }
 
@@ -161,7 +186,7 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
   }
 
   // Creates the WebGL scene for a decoded picture. Returns a function that frees everything again.
-  function build(THREE, image) {
+  function build(THREE, image, mine) {
     // A fresh canvas every time: a canvas whose WebGL context was lost or released cannot be reused.
     const fresh = canvas.cloneNode(false);
     canvas.replaceWith(fresh);
@@ -178,24 +203,27 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
 
     // Very large pictures are shrunk to what this device can really hold (phones: 4096 px wide).
     const limit = Math.min(renderer.capabilities.maxTextureSize, touchDevice() ? 4096 : 8192);
-    let source = image;
-    if (image.naturalWidth > limit) {
-      const c = document.createElement('canvas');
-      c.width = limit;
-      c.height = Math.round(limit / 2);
-      c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
-      source = c;
-    }
-
-    const texture = new THREE.Texture(source);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    texture.needsUpdate = true;
-    const geometry = new THREE.SphereGeometry(500, 80, 50);
-    geometry.scale(-1, 1, 1); // look at the inside of the sphere
-    const material = new THREE.MeshBasicMaterial({ map: texture });
+    const makeSphere = (img) => {
+      let source = img;
+      if (img.naturalWidth > limit) {
+        const c = document.createElement('canvas');
+        c.width = limit;
+        c.height = Math.round(limit / 2);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        source = c;
+      }
+      const texture = new THREE.Texture(source);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      texture.needsUpdate = true;
+      const geometry = new THREE.SphereGeometry(500, 80, 50);
+      geometry.scale(-1, 1, 1); // look at the inside of the sphere
+      return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture }));
+    };
+    const freeSphere = (m) => { m.material.map.dispose(); m.geometry.dispose(); m.material.dispose(); };
+    let sphere = makeSphere(image);
     const scene = new THREE.Scene();
-    scene.add(new THREE.Mesh(geometry, material));
+    scene.add(sphere);
     const camera = new THREE.PerspectiveCamera(FOV_DEFAULT, 1, 0.1, 1100);
 
     // --- view state ---
@@ -218,11 +246,97 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
     const paintAuto = () => { autoBtn.setAttribute('aria-pressed', String(auto)); autoBtn.classList.toggle('on', auto); };
     paintAuto();
 
+    // --- arrows to the other spots (HTML buttons pinned to a direction inside the sphere) ---
+    const arrows = document.createElement('div');
+    arrows.className = 'pano-arrows';
+    host.appendChild(arrows);
+    const direction = (yaw, pitch) => {
+      const t = THREE.MathUtils.degToRad(yaw);
+      const p = THREE.MathUtils.degToRad(pitch);
+      return new THREE.Vector3(Math.cos(p) * Math.cos(t), Math.sin(p), Math.cos(p) * Math.sin(t));
+    };
+    let move = null;
+    let moveDone = null;
+    const paintArrows = () => {
+      arrows.replaceChildren(...currentLinks.map((link) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pano-arrow';
+        b.innerHTML = '<i aria-hidden="true">⌃</i><span></span>';
+        b.querySelector('span').textContent = link.label;
+        b.addEventListener('click', () => onNavigate?.(link));
+        return b;
+      }));
+    };
+    const placeArrows = () => {
+      camera.updateMatrixWorld();
+      currentLinks.forEach((link, i) => {
+        const el = arrows.children[i];
+        const v = direction(link.yaw, link.pitch).multiplyScalar(400).project(camera);
+        el.hidden = Boolean(move) || v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1;
+        el.style.left = `${(v.x + 1) * 50}%`;
+        el.style.top = `${(1 - v.y) * 50}%`;
+      });
+    };
+    paintArrows();
+
+    // A tap on the picture: the landlord places an arrow there, a visitor walks towards the closest one.
+    let press = null;
+    const onTap = (e) => {
+      if (!press || move || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) return;
+      const r = view.getBoundingClientRect();
+      camera.updateMatrixWorld();
+      const d = new THREE.Vector3(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, 0.5)
+        .unproject(camera).normalize();
+      const yaw = THREE.MathUtils.radToDeg(Math.atan2(d.z, d.x));
+      const pitch = THREE.MathUtils.radToDeg(Math.asin(clamp(d.y, -1, 1)));
+      if (onPick?.(yaw, pitch)) return;
+      const near = currentLinks.map((l) => ({ l, a: d.angleTo(direction(l.yaw, l.pitch)) })).sort((a, b) => a.a - b.a)[0];
+      if (near && near.a < 0.6) onNavigate?.(near.l);
+    };
+
+    mine.setLinks = (next) => { currentLinks = next; paintArrows(); request(); };
+    mine.walk = (img, link, nextLinks, back) => new Promise((resolve) => {
+      const next = makeSphere(img);
+      // Turn the next photo so that the walking direction stays in front of the visitor.
+      const offset = (back ? back.yaw + 180 : START_LON) - link.yaw;
+      next.rotation.y = THREE.MathUtils.degToRad(offset);
+      next.material.transparent = true;
+      next.material.opacity = 0;
+      next.material.depthTest = false;
+      next.renderOrder = 1;
+      scene.add(next);
+      auto = false; paintAuto(); velLon = velLat = 0;
+      const turn = ((link.yaw - lon + 540) % 360) - 180;
+      moveDone = resolve;
+      move = {
+        t: reducedMotion() ? 1 : 0, from: lon, fromLat: lat, turn, dir: direction(link.yaw, 0), next,
+        finish() {
+          scene.remove(sphere);
+          freeSphere(sphere);
+          sphere = next;
+          sphere.position.set(0, 0, 0);
+          sphere.rotation.y = 0;
+          sphere.material.transparent = false;
+          sphere.material.depthTest = true;
+          sphere.material.needsUpdate = true;
+          camera.position.set(0, 0, 0);
+          lon += offset;
+          currentLinks = nextLinks;
+          paintArrows();
+          moveDone = null;
+          resolve();
+        },
+      };
+      request();
+    });
+
     const render = () => {
       const phi = THREE.MathUtils.degToRad(90 - lat);
       const theta = THREE.MathUtils.degToRad(lon);
-      camera.lookAt(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
+      camera.lookAt(camera.position.x + Math.sin(phi) * Math.cos(theta), camera.position.y + Math.cos(phi), camera.position.z + Math.sin(phi) * Math.sin(theta));
       renderer.render(scene, camera);
+      placeArrows();
     };
 
     const tick = (now) => {
@@ -251,6 +365,18 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
         camera.updateProjectionMatrix();
         moving = true;
       }
+      if (move) {
+        move.t = Math.min(1, move.t + dt / 0.9);
+        const k = move.t * move.t * (3 - 2 * move.t);
+        lon = move.from + move.turn * Math.min(1, k * 2);
+        lat = move.fromLat * (1 - k);
+        // step forward in the old sphere while the new one comes to meet the camera
+        camera.position.copy(move.dir).multiplyScalar(260 * k);
+        move.next.position.copy(camera.position).addScaledVector(move.dir, 160 * (1 - k));
+        move.next.material.opacity = clamp((k - 0.25) / 0.65, 0, 1);
+        moving = true;
+        if (move.t === 1) { const m = move; move = null; m.finish(); }
+      }
       lat = clamp(lat, -LAT_LIMIT, LAT_LIMIT);
       lon = ((lon % 360) + 360) % 360;
       render();
@@ -277,6 +403,7 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
     // --- pointer: drag to look, pinch to zoom ---
     const degPerPixel = () => camera.fov / Math.max(1, host.clientHeight);
     const onDown = (e) => {
+      press = pointers.size ? null : { x: e.clientX, y: e.clientY };
       view.setPointerCapture?.(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       stopAuto();
@@ -372,6 +499,7 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
     view.addEventListener('pointerdown', onDown);
     view.addEventListener('pointermove', onMove);
     view.addEventListener('pointerup', onUp);
+    view.addEventListener('pointerup', onTap);
     view.addEventListener('pointercancel', onUp);
     view.addEventListener('wheel', onWheel, { passive: false });
     view.addEventListener('keydown', onKey);
@@ -388,14 +516,15 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
       view.removeEventListener('pointerdown', onDown);
       view.removeEventListener('pointermove', onMove);
       view.removeEventListener('pointerup', onUp);
+      view.removeEventListener('pointerup', onTap);
       view.removeEventListener('pointercancel', onUp);
       view.removeEventListener('wheel', onWheel);
       view.removeEventListener('keydown', onKey);
       view.removeEventListener('webglcontextlost', onLost);
       tools.removeEventListener('click', onToolClick);
-      texture.dispose();
-      geometry.dispose();
-      material.dispose();
+      moveDone?.();
+      scene.children.slice().forEach(freeSphere);
+      arrows.remove();
       renderer.dispose();
       renderer.forceContextLoss();
     };
@@ -406,11 +535,13 @@ export function mountPanoViewer(host, { url, label = '' } = {}) {
   start(currentUrl);
 
   return {
-    setUrl(next) { currentUrl = next; start(next); },
+    setUrl(next, nextLinks = []) { currentUrl = next; currentLinks = nextLinks; start(next); },
+    setLinks(next) { currentLinks = next; session?.setLinks?.(next); },
+    walk,
     destroy() {
       destroyed = true;
       stop();
-      host.classList.remove('pano');
+      host.classList.remove('pano', 'no-hint', 'no-full');
       host.replaceChildren();
     },
   };

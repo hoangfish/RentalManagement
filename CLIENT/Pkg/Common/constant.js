@@ -8,6 +8,11 @@ export const URL_USER_REGISTER = `${URL_SERVER_BACKEND}/api/v1/users/register`;
 export const URL_USER_LOGIN = `${URL_SERVER_BACKEND}/api/v1/users/login`;
 export const URL_USER_LOGOUT = `${URL_SERVER_BACKEND}/api/v1/users/logout`;
 export const URL_USER_ME = `${URL_SERVER_BACKEND}/api/v1/users/me`;
+export const URL_USER_GOOGLE = `${URL_SERVER_BACKEND}/api/v1/users/google`;
+export const URL_USER_CONFIG = `${URL_SERVER_BACKEND}/api/v1/users/config`;
+
+export const URL_CHAT = `${URL_SERVER_BACKEND}/api/v1/chat`;
+export const URL_CHAT_CONVERSATIONS = `${URL_CHAT}/conversations`;
 
 export const URL_ROOMS = `${URL_SERVER_BACKEND}/api/v1/rooms`;
 export const URL_MY_ROOMS = `${URL_ROOMS}/mine`;
@@ -18,21 +23,30 @@ export const assetUrl = (path) => (/^https?:/i.test(path) ? path : `${URL_SERVER
 
 export const ROLES = Object.freeze({
   TENANT: 'tenant',     // "Rent a room"
-  LANDLORD: 'landlord', // "Rent out a room"
+  STUDENT: 'student',   // "Share my room"
+    LANDLORD: 'landlord', // "Rent out a room"
 });
 
 export const ROUTES = Object.freeze({
   INTRO: '/',
   LOGIN: '/login',
   REGISTER: '/register',
-  HOME: '/home',            // tenant home (room search – coming next)
+  HOME: '/home',            // tenant home (room search)
+  MESSAGES: '/messages',    // both: chat  (#/messages?room=<roomId> starts a chat · #/messages?c=<conversationId> opens one)
+  ROOM_VIEW: '/room',       // tenant: one room – 3D view + details  (#/room?id=<roomId>)
   MY_ROOMS: '/rooms',       // landlord dashboard ("My rooms")
   ROOM_NEW: '/rooms/new',   // landlord: post a room
+  PROFILE: '/profile',
+  ADMIN: '/admin',
+  SEEKER: '/seeker',
+  SAVED: '/saved',
+    MATCHES: '/matches',
+  ROOMMATES: '/roommates',
   ROOM_EDIT: '/rooms/edit', // landlord: edit a room  (#/rooms/edit?id=<roomId>)
 });
 
 // Where a signed-in user lands after login / when opening the app.
-export const homeRouteFor = (role) => (role === ROLES.LANDLORD ? ROUTES.MY_ROOMS : ROUTES.HOME);
+export const homeRouteFor = (role) => (role === 'admin' ? '/admin' : role === ROLES.LANDLORD || role === ROLES.STUDENT ? ROUTES.MY_ROOMS : ROUTES.HOME);
 
 export const ROOM_STATUS = Object.freeze({
   DRAFT: 'draft',
@@ -70,12 +84,14 @@ export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 // 360° photos (keep in sync with HTTP_SERVER/Apps/common/constant.js).
 // One for now; later one per spot, linked together.
-export const MAX_PANORAMAS = 1;
+export const MAX_PANORAMAS = 10;
 export const MAX_PANORAMA_BYTES = 25 * 1024 * 1024;
 export const PANORAMA_MIN_WIDTH = 2048;
 export const PANORAMA_MAX_WIDTH = 8192;
 export const PANORAMA_SHRINK_WIDTH = 5760;   // too-large photos are shrunk to this (keeps phone canvases happy)
 export const PANORAMA_RATIO_TOLERANCE = 0.03; // width / height may be 2 ± 3 %
 export const PANORAMA_LABEL_MAX = 40;
+
+export const MESSAGE_MAX_LENGTH = 2000; // keep in sync with HTTP_SERVER/Apps/common/constant.js
 
 export const STORAGE_KEYS = Object.freeze({ TOKEN: 'rf.token' });

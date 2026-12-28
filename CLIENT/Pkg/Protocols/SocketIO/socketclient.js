@@ -3,7 +3,7 @@ import { URL_SERVER_SOCKET } from '../../Common/constant.js';
 import { LOG, LogLevel } from '../../Utils/Logger/logger.js';
 import { NotiCtrl } from './NotiCtrl.js';
 
-// Counterpart of SocketIoClient. Emits 'statusChanged' with 'connected' | 'disconnected'.
+// Counterpart of SocketIoClient. Emits 'statusChanged' with 'connected' | 'disconnected', and 'chatMessage' for new chat messages.
 export class SocketClient extends Emitter {
   static #instance = null;
   #socket = null;
@@ -50,6 +50,7 @@ export class SocketClient extends Emitter {
     socket.on('disconnect', () => this.#setStatus('disconnected'));
     socket.on('connect_error', (err) => LOG(LogLevel.WARNING, `Socket error: ${err.message}`, 'SocketClient'));
     socket.on('notification', (payload) => NotiCtrl.getInstance().emitNoti(payload));
+    socket.on('chat:message', (payload) => this.emit('chatMessage', payload)); // { conversation, message }
   }
 
   disconnect() {

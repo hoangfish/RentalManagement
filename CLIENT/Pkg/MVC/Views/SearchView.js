@@ -1,19 +1,18 @@
 import { BaseView } from './BaseView.js';
-import { APP_NAME, DEFAULT_RADIUS_KM, NEARBY_OPTIONS, assetUrl } from '../../Common/constant.js';
+import { APP_NAME, ROUTES, DEFAULT_RADIUS_KM, NEARBY_OPTIONS, URL_SERVER_BACKEND, assetUrl } from '../../Common/constant.js';
 import { SearchController } from '../Controller/SearchController.js';
 import { appBar, wireAppBar } from './components/appBar.js';
+import { HttpClientImpl } from '../../Protocols/Http/httpclientimpl.js';
 import { textField } from './components/fields.js';
 import { escapeHtml } from './components/dom.js';
 import { formatMoney, formatDistance } from './components/format.js';
 import { RoomMap } from './components/map.js';
-import { openRoomDialog } from './components/roomDialog.js';
 
 // Tenant home: search form (left), results (middle), map (right).
 export class SearchView extends BaseView {
   title = `Find a room – ${APP_NAME}`;
   #nearby = new Set();
   #map = null;
-  #dialog = null;
   #selected = null;
 
   render() {
@@ -54,16 +53,20 @@ export class SearchView extends BaseView {
     this.#map = new RoomMap(this.$('#map'), { onSelect: (id) => this.select(id, { fromMap: true }) });
     this.#map.init();
 
+    // Coming back from a room page: refill what the tenant typed and show the same results again.
+    const last = search.lastForm;
+    if (last) {
+      for (const name of ['address', 'radiusKm', 'price', 'minArea']) this.$(`[name="${name}"]`).value = last[name] ?? '';
+      this.#nearby = new Set(last.nearby || []);
+      this.paintNearby();
+    }
+
     this.$('#nearby').addEventListener('click', (e) => {
       const chip = e.target.closest('.chip');
       if (!chip) return;
       const id = chip.dataset.nearby;
       if (this.#nearby.has(id)) this.#nearby.delete(id); else this.#nearby.add(id);
-      this.$$('#nearby .chip').forEach((c) => {
-        const on = this.#nearby.has(c.dataset.nearby);
-        c.classList.toggle('on', on);
-        c.setAttribute('aria-pressed', String(on));
-      });
+      this.paintNearby();
     });
 
     this.$('#search-form').addEventListener('submit', (e) => { e.preventDefault(); this.runSearch(); });
@@ -92,13 +95,45 @@ export class SearchView extends BaseView {
       this.showFormErrors(message, errors);
     });
 
-    this.runSearch(); // show rooms straight away
+    if (model.loaded) this.paint(model); // keep the results the tenant was looking at
+    else this.applyPreferences();        // first visit: saved preferences become the default filters
+  }
+
+  async applyPreferences() {
+    const res = await HttpClientImpl.getInstance().sendGetRequest(`${URL_SERVER_BACKEND}/api/v1/seeker`);
+    if (!this.$('#search-form')) return;
+    const p = res.data || {};
+    const fill = (name, value) => { if (value) this.$(`[name="${name}"]`).value = value; };
+    fill('address', p.area);
+    fill('radiusKm', p.maxDistance);
+    fill('minArea', p.minArea);
+    const money = (v) => Number(v).toLocaleString('en-US');
+    if (p.budgetMin && p.budgetMax) fill('price', `${money(p.budgetMin)} - ${money(p.budgetMax)}`);
+    this.runSearch();
+  }
+
+  paintNearby() {
+    this.$$('#nearby .chip').forEach((c) => {
+      const on = this.#nearby.has(c.dataset.nearby);
+      c.classList.toggle('on', on);
+      c.setAttribute('aria-pressed', String(on));
+    });
   }
 
   destroy() {
+    this.rememberForm(); // so the form is refilled when the tenant comes back from a room page
     super.destroy();
-    this.#dialog?.close();
     this.#map?.destroy();
+  }
+
+  rememberForm() {
+    SearchController.getInstance().lastForm = {
+      address: this.$('[name="address"]').value,
+      radiusKm: this.$('[name="radiusKm"]').value,
+      price: this.$('[name="price"]').value,
+      minArea: this.$('[name="minArea"]').value,
+      nearby: [...this.#nearby],
+    };
   }
 
   runSearch() {
@@ -150,6 +185,7 @@ export class SearchView extends BaseView {
           : '<span>Room photo</span>'}</div>
         <div class="result-main">
           <h3>${escapeHtml(room.title)}</h3>
+          ${room.listingType === 'shared' ? '<span class="chip on">Shared room</span>' : ''}
           <p class="muted small clamp">${escapeHtml(room.address)}</p>
           <p class="small">${escapeHtml(meta)}</p>
           <p class="room-price">${formatMoney(room.price)} đ/month</p>
@@ -165,13 +201,8 @@ export class SearchView extends BaseView {
     else this.#map.select(id);
   }
 
+  // The room opens on its own page (3D view on top, details and landlord below).
   openDetails(id) {
-    const search = SearchController.getInstance();
-    const model = search.getSearchModel();
-    const room = model.find(id);
-    if (!room) return;
-    this.select(id);
-    this.#dialog?.close();
-    this.#dialog = openRoomDialog({ room, controller: search, center: model.center });
+    this.ctx.router.navigate(ROUTES.ROOM_VIEW, { id });
   }
 }

@@ -55,10 +55,12 @@ export class Router {
 
     const user = this.ctx.userController.getUserModel();
     const loggedIn = this.ctx.userController.isLoggedIn();
-    const needsLogin = ['auth', ROLES.TENANT, ROLES.LANDLORD].includes(route.guard);
+    const areas = ['admin', 'seeker', ROLES.TENANT, ROLES.LANDLORD];
+    const needsLogin = ['auth', ...areas].includes(route.guard);
     if (needsLogin && !loggedIn) return this.#redirect(ROUTES.LOGIN);
     if (route.guard === 'guest' && loggedIn) return this.#redirect(homeRouteFor(user.role));
-    if ([ROLES.TENANT, ROLES.LANDLORD].includes(route.guard) && user.role !== route.guard) {
+    if (route.guard === 'seeker' && ![ROLES.TENANT, ROLES.STUDENT].includes(user.role)) return this.#redirect(homeRouteFor(user.role));
+    if (route.guard !== 'seeker' && areas.includes(route.guard) && (user.role === ROLES.STUDENT ? ROLES.LANDLORD : user.role) !== route.guard) {
       return this.#redirect(homeRouteFor(user.role));
     }
 
