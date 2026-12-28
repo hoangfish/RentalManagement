@@ -1,7 +1,8 @@
 import { BaseView } from './BaseView.js';
-import { APP_NAME, ROUTES, DEFAULT_RADIUS_KM, NEARBY_OPTIONS, assetUrl } from '../../Common/constant.js';
+import { APP_NAME, ROUTES, DEFAULT_RADIUS_KM, NEARBY_OPTIONS, URL_SERVER_BACKEND, assetUrl } from '../../Common/constant.js';
 import { SearchController } from '../Controller/SearchController.js';
 import { appBar, wireAppBar } from './components/appBar.js';
+import { HttpClientImpl } from '../../Protocols/Http/httpclientimpl.js';
 import { textField } from './components/fields.js';
 import { escapeHtml } from './components/dom.js';
 import { formatMoney, formatDistance } from './components/format.js';
@@ -95,7 +96,20 @@ export class SearchView extends BaseView {
     });
 
     if (model.loaded) this.paint(model); // keep the results the tenant was looking at
-    else this.runSearch();               // first visit: show rooms straight away
+    else this.applyPreferences();        // first visit: saved preferences become the default filters
+  }
+
+  async applyPreferences() {
+    const res = await HttpClientImpl.getInstance().sendGetRequest(`${URL_SERVER_BACKEND}/api/v1/seeker`);
+    if (!this.$('#search-form')) return;
+    const p = res.data || {};
+    const fill = (name, value) => { if (value) this.$(`[name="${name}"]`).value = value; };
+    fill('address', p.area);
+    fill('radiusKm', p.maxDistance);
+    fill('minArea', p.minArea);
+    const money = (v) => Number(v).toLocaleString('en-US');
+    if (p.budgetMin && p.budgetMax) fill('price', `${money(p.budgetMin)} - ${money(p.budgetMax)}`);
+    this.runSearch();
   }
 
   paintNearby() {
@@ -171,6 +185,7 @@ export class SearchView extends BaseView {
           : '<span>Room photo</span>'}</div>
         <div class="result-main">
           <h3>${escapeHtml(room.title)}</h3>
+          ${room.listingType === 'shared' ? '<span class="chip on">Shared room</span>' : ''}
           <p class="muted small clamp">${escapeHtml(room.address)}</p>
           <p class="small">${escapeHtml(meta)}</p>
           <p class="room-price">${formatMoney(room.price)} đ/month</p>

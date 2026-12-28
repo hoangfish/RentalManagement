@@ -1,6 +1,6 @@
 import { BaseView } from './BaseView.js';
 import {
-  ROUTES, ROOM_STATUS, APP_NAME, AMENITIES, MIN_PHOTOS, MAX_PHOTOS, PANORAMA_LABEL_MAX, assetUrl,
+  ROUTES, ROOM_STATUS, APP_NAME, AMENITIES, MIN_PHOTOS, MAX_PHOTOS, PANORAMA_LABEL_MAX, MAX_PANORAMAS, assetUrl,
 } from '../../Common/constant.js';
 import { RoomController } from '../Controller/RoomController.js';
 import { appBar, wireAppBar } from './components/appBar.js';
@@ -24,8 +24,7 @@ export class RoomFormView extends BaseView {
   #busy = false;
   #photoError = '';
   #photoNote = '';
-  #pano = null;           // the 360° photo: { kind: 'existing', id, url } | { kind: 'new', blob, name, url, width, height }
-  #panoLabel = '';
+  #panos = [];           // 360° photos: { key, kind, id?, blob?, name?, url, label, links: [{ to: key, yaw, pitch }] }
   #panoError = '';
   #panoNote = '';
   #tour = null;
@@ -69,17 +68,21 @@ export class RoomFormView extends BaseView {
                 ${textField({ name: 'maxPeople', label: 'Max people', placeholder: '2', inputmode: 'numeric', maxlength: 2 })}
               </div>
               ${textField({ name: 'description', label: 'Description', placeholder: 'Furniture, opening hours, electricity and water…', textarea: true, maxlength: 2000 })}
+              ${textField({ name: 'deposit', label: 'Deposit', placeholder: 'e.g. 1 month of rent', maxlength: 100 })}
+              ${textField({ name: 'availableFrom', label: 'Available from', placeholder: '2027-01-15', maxlength: 10 })}
+              ${textField({ name: 'houseRules', label: 'House rules', placeholder: 'Curfew, pets, guests…', textarea: true, maxlength: 1000 })}
+              ${user.role === 'student' ? textField({ name: 'expectations', label: 'What current residents expect from a new roommate', placeholder: 'Sleep times, cleaning, guests…', textarea: true, maxlength: 1000 }) : ''}
               <p class="label-sm">Amenities</p>
               <div class="chips" id="amenities">${chips}</div>
             </section>
 
             <div class="form-col">
             <section class="card photos-card pano-card">
-              <h3>3D view – 360° photo <span class="optional">optional</span></h3>
-              <p class="muted small">Tenants can look all around your room in 3D from one 360° photo. Stand in the middle of the room
+              <h3>3D view – 360° photos <span class="optional">optional</span></h3>
+              <p class="muted small">Tenants can look all around your room in 3D from 360° photos and walk between them (add them in walking order, then use Preview to place the arrows). Stand in the middle of the room
                 and shoot with a 360° camera or a 360° photo app. The photo must be a flat “equirectangular” picture, twice as wide as it is tall (2:1).</p>
               <div id="pano-slot"></div>
-              <input type="file" id="pano-input" accept="image/jpeg,image/png,image/webp" hidden>
+              <input type="file" id="pano-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
               <div class="photo-status" id="pano-status" role="status" hidden></div>
             </section>
 
@@ -148,21 +151,21 @@ export class RoomFormView extends BaseView {
     });
 
     const panoInput = this.$('#pano-input');
-    panoInput.addEventListener('change', () => { this.setPanorama(panoInput.files[0]); panoInput.value = ''; });
+    panoInput.addEventListener('change', () => { this.addPanoramas([...panoInput.files]); panoInput.value = ''; });
     const slot = this.$('#pano-slot');
     slot.addEventListener('click', (e) => {
       const action = e.target.closest('[data-pano]')?.dataset.pano;
       if (action === 'pick') panoInput.click();
-      else if (action === 'remove') { this.revokePano(); this.#pano = null; this.#panoLabel = ''; this.#panoError = ''; this.paintPano(); }
+      else if (action === 'remove') this.removePano(Number(e.target.closest('[data-i]').dataset.i));
       else if (action === 'preview') this.previewPano();
     });
-    slot.addEventListener('input', (e) => { if (e.target.matches('[name="panoLabel"]')) this.#panoLabel = e.target.value; });
+    slot.addEventListener('input', (e) => { if (e.target.matches('.pano-label')) this.#panos[e.target.dataset.i].label = e.target.value; });
     slot.addEventListener('dragover', (e) => { e.preventDefault(); slot.classList.add('drop'); });
     slot.addEventListener('dragleave', () => slot.classList.remove('drop'));
     slot.addEventListener('drop', (e) => {
       e.preventDefault();
       slot.classList.remove('drop');
-      if (e.dataTransfer?.files?.[0]) this.setPanorama(e.dataTransfer.files[0]);
+      if (e.dataTransfer?.files?.length) this.addPanoramas([...e.dataTransfer.files]);
     });
 
     this.$('#room-form').addEventListener('submit', (e) => { e.preventDefault(); this.submit(this.isDraft ? 'publish' : 'save'); });
@@ -192,13 +195,19 @@ export class RoomFormView extends BaseView {
     this.title = `Edit room – ${APP_NAME}`;
     for (const name of ['ownerName', 'title', 'address', 'description']) this.$(`[name="${name}"]`).value = room[name] ?? '';
     this.$('[name="area"]').value = room.area ?? '';
+    for (const name of ['deposit', 'availableFrom', 'houseRules']) this.$(`[name="${name}"]`).value = room[name] ?? '';
+    const wanted = this.$('[name="expectations"]');
+    if (wanted) wanted.value = room.expectations ?? '';
     this.$('[name="price"]').value = room.price ? Number(room.price).toLocaleString('en-US') : '';
     this.$('[name="maxPeople"]').value = room.maxPeople ?? '';
     this.#amenities = new Set(room.amenities);
     this.#items = room.photos.map((p) => ({ key: `k${this.#seq++}`, kind: 'existing', id: p.id, url: assetUrl(p.url) }));
-    const pano = room.panoramas?.[0];
-    this.#pano = pano ? { kind: 'existing', id: pano.id, url: assetUrl(pano.url) } : null;
-    this.#panoLabel = pano?.label ?? '';
+    const saved = room.panoramas || [];
+    const keys = saved.map(() => `p${this.#seq++}`);
+    this.#panos = saved.map((p, i) => ({
+      key: keys[i], kind: 'existing', id: p.id, url: assetUrl(p.url), label: p.label ?? '',
+      links: (p.links || []).map((l) => ({ ...l, to: keys[l.to] })),
+    }));
     this.$('#load-state').hidden = true;
     this.$('#room-form').hidden = false;
     this.paintAmenities();
@@ -212,6 +221,8 @@ export class RoomFormView extends BaseView {
     return {
       ownerName: value('ownerName'), title: value('title'), address: value('address'),
       area: value('area'), price: value('price'), maxPeople: value('maxPeople'), description: value('description'),
+      deposit: value('deposit'), availableFrom: value('availableFrom'), houseRules: value('houseRules'),
+      ...(this.$('[name="expectations"]') && { expectations: value('expectations') }),
     };
   }
 
@@ -267,66 +278,128 @@ export class RoomFormView extends BaseView {
     this.paintPhotos();
   }
 
-  
+  onGridClick(event, input) {
+    if (event.target.closest('[data-add]')) { input.click(); return; }
+    const button = event.target.closest('button[data-op]');
+    if (!button) return;
+    const i = this.#items.findIndex((it) => it.key === button.dataset.key);
+    if (i < 0) return;
+    this.#photoError = '';
+    const op = button.dataset.op;
+    if (op === 'remove') {
+      this.revoke(this.#items[i]);
+      this.#items.splice(i, 1);
+    } else {
+      const j = op === 'left' ? i - 1 : i + 1;
+      if (j >= 0 && j < this.#items.length) [this.#items[i], this.#items[j]] = [this.#items[j], this.#items[i]];
+    }
+    this.paintPhotos();
+  }
+
+  paintPhotos() {
+    const last = this.#items.length - 1;
+    const tiles = this.#items.map((item, i) => `
+      <div class="photo-tile">
+        <img src="${escapeHtml(item.url)}" alt="Room photo ${i + 1}">
+        <span class="photo-no">${i === 0 ? '1 • Cover' : i + 1}</span>
+        <div class="photo-ctrl">
+          <button type="button" data-op="left" data-key="${item.key}" aria-label="Move photo ${i + 1} earlier" ${i === 0 ? 'disabled' : ''}>‹</button>
+          <button type="button" data-op="right" data-key="${item.key}" aria-label="Move photo ${i + 1} later" ${i === last ? 'disabled' : ''}>›</button>
+          <button type="button" data-op="remove" data-key="${item.key}" aria-label="Remove photo ${i + 1}">${icons.close(14)}</button>
+        </div>
+      </div>`).join('');
+    const full = this.#items.length >= MAX_PHOTOS;
+    this.$('#photo-grid').innerHTML =
+      `<button type="button" class="photo-add" data-add ${full ? 'disabled' : ''}>+ Add photo</button>${tiles}`;
+
+    const n = this.#items.length;
+    const status = this.$('#photo-status');
+    status.className = 'photo-status';
+    if (this.#photoError) {
+      status.classList.add('error');
+      status.textContent = this.#photoError;
+    } else if (this.#photoNote) {
+      status.textContent = this.#photoNote;
+    } else if (n === 0) {
+      status.classList.add('warn');
+      status.textContent = `No photos yet • Add at least ${MIN_PHOTOS} photo to post the room`;
+    } else {
+      status.textContent = `${n} ${n === 1 ? 'photo' : 'photos'} ready`;
+    }
+  }
 
   // ---------- 360° photo ----------
 
   revokePano() {
-    if (this.#pano?.kind === 'new') URL.revokeObjectURL?.(this.#pano.url);
+    this.#panos.forEach((p) => this.revoke(p));
   }
 
-  async setPanorama(file) {
-    if (!file) return;
+  async addPanoramas(files) {
+    if (!files.length) return;
+    const problems = [];
+    const space = MAX_PANORAMAS - this.#panos.length;
+    if (files.length > space) problems.push(`At most ${MAX_PANORAMAS} 360° photos are allowed`);
+    this.#panoNote = 'Checking the 360° photos…';
     this.#panoError = '';
-    this.#panoNote = 'Checking the 360° photo…';
     this.paintPano();
-    try {
-      const { blob, width, height } = await preparePanorama(file);
-      this.revokePano();
-      this.#pano = { kind: 'new', blob, name: blob.name || file.name, url: URL.createObjectURL(blob), width, height };
-      if (!this.#panoLabel) this.#panoLabel = '';
-    } catch (err) {
-      this.#panoError = `${file.name}: ${err.message}`;
+    for (const file of files.slice(0, Math.max(space, 0))) {
+      try {
+        const { blob } = await preparePanorama(file);
+        this.#panos.push({ key: `p${this.#seq++}`, kind: 'new', blob, name: blob.name || file.name, url: URL.createObjectURL(blob), label: '', links: [] });
+      } catch (err) {
+        problems.push(`${file.name}: ${err.message}`);
+      }
     }
     this.#panoNote = '';
+    this.#panoError = problems.join('. ');
     this.paintPano();
+  }
+
+  removePano(i) {
+    const [gone] = this.#panos.splice(i, 1);
+    this.revoke(gone);
+    this.#panos.forEach((p) => { p.links = p.links.filter((l) => l.to !== gone.key); });
+    this.#panoError = '';
+    this.paintPano();
+  }
+
+  // Arrows are kept by key while editing (so removing a photo cannot shift them) and sent as positions.
+  linkedPanos() {
+    return this.#panos.map((p) => ({
+      ...p, links: p.links.map((l) => ({ ...l, to: this.#panos.findIndex((q) => q.key === l.to) })),
+    }));
   }
 
   previewPano() {
-    if (!this.#pano || this.#tour) return;
+    if (!this.#panos.length || this.#tour) return;
     this.#tour = openTourDialog({
       title: this.$('[name="title"]').value.trim() || 'Your room',
-      panoramas: [{ url: this.#pano.url, label: this.#panoLabel.trim() }],
+      panoramas: this.linkedPanos().map((p) => ({ url: p.url, label: p.label.trim(), links: p.links })),
+      onLinksChange: (i, links) => { this.#panos[i].links = links.map((l) => ({ to: this.#panos[l.to].key, yaw: l.yaw, pitch: l.pitch })); },
       onClose: () => { this.#tour = null; },
     });
   }
 
   paintPano() {
-    const slot = this.$('#pano-slot');
+    const list = this.#panos.map((p, i) => `
+      <div class="pano-picked" data-i="${i}">
+        <div class="pano-thumb"><img src="${escapeHtml(p.url)}" alt="360° photo ${i + 1}"><span class="photo-no">360° • ${i + 1}</span></div>
+        <div class="pano-side">
+          <input class="pano-label" data-i="${i}" type="text" maxlength="${PANORAMA_LABEL_MAX}" aria-label="Name of spot ${i + 1}"
+            placeholder="Spot ${i + 1}, e.g. Living room" value="${escapeHtml(p.label)}">
+          <div class="pano-actions"><button type="button" class="btn btn-ghost btn-sm" data-pano="remove">Remove</button></div>
+        </div>
+      </div>`).join('');
+    const add = this.#panos.length < MAX_PANORAMAS
+      ? `<button type="button" class="btn btn-outline btn-sm" data-pano="pick">${icons.panorama(16)} Add 360° photos</button>` : '';
+    const preview = this.#panos.length
+      ? `<button type="button" class="btn btn-primary btn-sm" data-pano="preview">${icons.panorama(16)} Preview in 3D</button>` : '';
+    this.$('#pano-slot').innerHTML = `${list}<div class="pano-actions">${add}${preview}</div>`;
     const status = this.$('#pano-status');
-    if (!this.#pano) {
-      slot.innerHTML = `<button type="button" class="photo-add pano-add" data-pano="pick">${icons.panorama(22)} Add 360° photo</button>`;
-    } else {
-      const size = this.#pano.width ? `${this.#pano.width}×${this.#pano.height}` : '';
-      slot.innerHTML = `
-        <div class="pano-picked">
-          <div class="pano-thumb"><img src="${escapeHtml(this.#pano.url)}" alt="Flat preview of your 360° photo"><span class="photo-no">360°${size ? ` • ${size}` : ''}</span></div>
-          <div class="pano-side">
-            <label class="label-sm" for="pano-label">Name of this view (optional)</label>
-            <input id="pano-label" name="panoLabel" class="pano-label" type="text" maxlength="${PANORAMA_LABEL_MAX}"
-              placeholder="e.g. Living room" value="${escapeHtml(this.#panoLabel)}">
-            <div class="pano-actions">
-              <button type="button" class="btn btn-primary btn-sm" data-pano="preview">${icons.panorama(16)} Preview in 3D</button>
-              <button type="button" class="btn btn-outline btn-sm" data-pano="pick">Replace</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-pano="remove">Remove</button>
-            </div>
-          </div>
-        </div>`;
-    }
     status.className = 'photo-status';
     status.hidden = !(this.#panoError || this.#panoNote);
-    if (this.#panoError) { status.classList.add('error'); status.textContent = this.#panoError; }
-    else status.textContent = this.#panoNote;
+    if (this.#panoError) status.classList.add('error');
+    status.textContent = this.#panoError || this.#panoNote;
   }
 
   // ---------- buttons / saving ----------
@@ -364,9 +437,7 @@ export class RoomFormView extends BaseView {
       photos: this.#items.map((it) => (it.kind === 'existing'
         ? { kind: 'existing', id: it.id }
         : { kind: 'new', blob: it.blob, name: it.name })),
-      panorama: !this.#pano ? null : this.#pano.kind === 'existing'
-        ? { kind: 'existing', id: this.#pano.id, label: this.#panoLabel }
-        : { kind: 'new', blob: this.#pano.blob, name: this.#pano.name, label: this.#panoLabel },
+      panoramas: this.linkedPanos(),
     });
   }
 

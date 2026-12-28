@@ -1,11 +1,12 @@
 import { BaseView } from './BaseView.js';
-import { ROUTES, ROOM_STATUS, APP_NAME, assetUrl } from '../../Common/constant.js';
+import { ROUTES, ROOM_STATUS, APP_NAME, assetUrl, URL_ROOMS } from '../../Common/constant.js';
 import { RoomController } from '../Controller/RoomController.js';
 import { ChatController } from '../Controller/ChatController.js';
 import { appBar, wireAppBar } from './components/appBar.js';
 import { escapeHtml } from './components/dom.js';
 import { formatMoney, STATUS_LABEL } from './components/format.js';
 import { toast } from './components/toast.js';
+import { HttpClientImpl } from '../../Protocols/Http/httpclientimpl.js';
 import { icons } from './components/icons.js';
 
 // Landlord dashboard ("My rooms"): counters + the list of the landlord's rooms.
@@ -49,6 +50,13 @@ export class MyRoomsView extends BaseView {
         this.#error = '';
         this.paint(model);
         rooms.loadMyRooms();
+        return;
+      }
+      if (button.dataset.action === 'delete') {
+        if (!confirm('Delete this listing for good?')) return;
+        button.disabled = true;
+        HttpClientImpl.getInstance().sendDeleteRequest(`${URL_ROOMS}/${encodeURIComponent(button.dataset.id)}`)
+          .then((r) => { toast(r.message); rooms.loadMyRooms(); });
         return;
       }
       button.disabled = true;
@@ -124,6 +132,8 @@ export class MyRoomsView extends BaseView {
         : action(ROOM_STATUS.RENTED, 'Mark rented', 'btn-ghost');
       buttons = `<a class="btn btn-outline btn-sm" href="${editHref}">Edit</a>${hide}${rented}`;
     }
+
+    buttons += `<button type="button" class="btn btn-ghost btn-sm" data-action="delete" data-id="${escapeHtml(room.id)}">Delete</button>`;
 
     return `
       <article class="room-row" data-room="${escapeHtml(room.id)}">

@@ -23,7 +23,8 @@ export const assetUrl = (path) => (/^https?:/i.test(path) ? path : `${URL_SERVER
 
 export const ROLES = Object.freeze({
   TENANT: 'tenant',     // "Rent a room"
-  LANDLORD: 'landlord', // "Rent out a room"
+  STUDENT: 'student',   // "Share my room"
+    LANDLORD: 'landlord', // "Rent out a room"
 });
 
 export const ROUTES = Object.freeze({
@@ -35,11 +36,17 @@ export const ROUTES = Object.freeze({
   ROOM_VIEW: '/room',       // tenant: one room – 3D view + details  (#/room?id=<roomId>)
   MY_ROOMS: '/rooms',       // landlord dashboard ("My rooms")
   ROOM_NEW: '/rooms/new',   // landlord: post a room
+  PROFILE: '/profile',
+  ADMIN: '/admin',
+  SEEKER: '/seeker',
+  SAVED: '/saved',
+    MATCHES: '/matches',
+  ROOMMATES: '/roommates',
   ROOM_EDIT: '/rooms/edit', // landlord: edit a room  (#/rooms/edit?id=<roomId>)
 });
 
 // Where a signed-in user lands after login / when opening the app.
-export const homeRouteFor = (role) => (role === ROLES.LANDLORD ? ROUTES.MY_ROOMS : ROUTES.HOME);
+export const homeRouteFor = (role) => (role === 'admin' ? '/admin' : role === ROLES.LANDLORD || role === ROLES.STUDENT ? ROUTES.MY_ROOMS : ROUTES.HOME);
 
 export const ROOM_STATUS = Object.freeze({
   DRAFT: 'draft',
@@ -77,7 +84,7 @@ export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 // 360° photos (keep in sync with HTTP_SERVER/Apps/common/constant.js).
 // One for now; later one per spot, linked together.
-export const MAX_PANORAMAS = 1;
+export const MAX_PANORAMAS = 10;
 export const MAX_PANORAMA_BYTES = 25 * 1024 * 1024;
 export const PANORAMA_MIN_WIDTH = 2048;
 export const PANORAMA_MAX_WIDTH = 8192;

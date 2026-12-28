@@ -88,7 +88,29 @@ export class MessagesView extends BaseView {
       toast(message);
     });
 
-    this.start
+    this.start();
+  }
+
+  destroy() {
+    super.destroy();
+    this.#chat.setActive(null);
+  }
+
+  // ---------- opening a chat ----------
+
+  async start() {
+    const chat = this.#chat;
+    const { room, c } = this.params;
+    await chat.loadConversations();
+
+    if (room && this.#isTenant) {
+      const { conversation, message } = await chat.startConversation(room);
+      if (conversation) return this.select(conversation.id);
+      toast(message || 'We could not open this chat');
+    } else if (c) {
+      const conv = chat.getModel().conversation(c) || await chat.fetchConversation(c);
+      if (conv) return this.select(conv.id);
+    }
     // Wide screens: show the newest chat straight away. Phones start on the list.
     const first = chat.getModel().conversations[0];
     if (first && window.matchMedia('(min-width: 900px)').matches) this.select(first.id);
@@ -195,6 +217,7 @@ export class MessagesView extends BaseView {
     head.innerHTML = `
       <button type="button" class="icon-btn chat-back" id="chat-back" aria-label="Back to conversations">${icons.arrowLeft(20)}</button>
       <span class="avatar chat-avatar" aria-hidden="true">${escapeHtml(initialsOf(conv.other.name))}</span>
+      <button type="button" class="btn btn-ghost btn-sm chat-report" data-report="chat" data-id="${escapeHtml(this.#activeId)}">Report</button>
       <div class="chat-head-text">
         <p class="chat-head-name">${escapeHtml(conv.other.name)}</p>
         <p class="chat-head-room">${escapeHtml(room?.title || 'Room')}</p>

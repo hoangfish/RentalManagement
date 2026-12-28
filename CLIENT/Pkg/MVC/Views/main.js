@@ -13,6 +13,9 @@ import { RoomView } from './RoomView.js';
 import { MessagesView } from './MessagesView.js';
 import { MyRoomsView } from './MyRoomsView.js';
 import { RoomFormView } from './RoomFormView.js';
+import { ProfileView, AdminView } from './AccountViews.js';
+import { SeekerView, SavedView, RoommatesView, MatchView } from './SeekerViews.js';
+import { openReport } from './components/reportDialog.js';
 import { LOG, LogLevel } from '../../Utils/Logger/logger.js';
 
 async function bootstrap() {
@@ -28,7 +31,18 @@ async function bootstrap() {
   userModel.on('changed', () => { if (userModel.isLoggedIn) chatController.loadConversations(); });
   const router = new Router(document.getElementById('app'), { userController });
 
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-report]');
+    if (b) openReport(b.dataset.report, b.dataset.id);
+  });
+
   router
+    .add(ROUTES.PROFILE, ProfileView, 'auth')
+    .add(ROUTES.ADMIN, AdminView, 'admin')
+    .add(ROUTES.SEEKER, SeekerView, 'seeker')
+    .add(ROUTES.SAVED, SavedView, ROLES.TENANT)
+    .add(ROUTES.ROOMMATES, RoommatesView, 'seeker')
+    .add(ROUTES.MATCHES, MatchView, ROLES.TENANT)
     .add(ROUTES.INTRO, IntroView)
     .add(ROUTES.LOGIN, LoginView, 'guest')
     .add(ROUTES.REGISTER, RegisterView, 'guest')

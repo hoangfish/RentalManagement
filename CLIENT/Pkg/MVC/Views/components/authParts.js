@@ -15,6 +15,7 @@ export function roleSelector(selected = ROLES.TENANT) {
       <div class="role-options">
         ${radio(ROLES.TENANT, 'Rent a room')}
         ${radio(ROLES.LANDLORD, 'Rent out a room')}
+        ${radio(ROLES.STUDENT, 'Share my room (student)')}
       </div>
     </fieldset>`;
 }

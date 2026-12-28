@@ -6,6 +6,8 @@ import { escapeHtml } from './components/dom.js';
 import { formatMoney } from './components/format.js';
 import { icons } from './components/icons.js';
 import { mountPanoViewer } from './components/panoViewer.js';
+import { wireFavorite } from './SeekerViews.js';
+import { linksOf, stepTo } from './components/tourWalk.js';
 
 const initialsOf = (name) =>
   String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
@@ -83,15 +85,19 @@ export class RoomView extends BaseView {
       <div class="room-info">
         <section class="pn room-details">
           <h2>${escapeHtml(room.title)}</h2>
+          ${room.listingType === 'shared' ? '<span class="chip on">Shared room</span>' : ''}
+          <button type="button" class="btn btn-outline btn-sm" data-fav="${escapeHtml(room.id)}">Save</button>
           <p class="pr room-price-lg">${formatMoney(room.price)} đ/month</p>
           ${facts ? `<p class="room-facts">${escapeHtml(facts)}</p>` : ''}
           <p class="lb">Address</p>
           <p class="room-text">${escapeHtml(room.address)}</p>
           <p class="lb">Description</p>
           <p class="room-text desc">${room.description ? escapeHtml(room.description) : '<span class="muted">The landlord has not added a description.</span>'}</p>
+          ${[['Deposit', room.deposit], ['Available from', room.availableFrom], ['House rules', room.houseRules]].map(([l, v]) => (v ? `<p class="lb">${l}</p><p class="room-text">${escapeHtml(v)}</p>` : '')).join('')}
+          ${room.expectations ? `<p class="lb">Looking for a roommate who</p><p class="room-text">${escapeHtml(room.expectations)}</p>` : ''}
         </section>
         <section class="pn room-owner">
-          <h3>Landlord</h3>
+          <h3>Owner</h3>
           <div class="owner-row">
             <div class="avatar owner-avatar" aria-hidden="true">${escapeHtml(initialsOf(room.ownerName))}</div>
             <div>
@@ -107,6 +113,7 @@ export class RoomView extends BaseView {
               <button type="button" class="hchip hchip-lg" data-contact="call">Call</button>
             </div>
             <p class="field-error" id="contact-error" role="alert"></p>
+            <button type="button" class="btn btn-ghost btn-sm" data-report="listing" data-id="${escapeHtml(room.id)}">Report this listing</button>
           </div>
         </section>
       </div>`;
@@ -114,6 +121,7 @@ export class RoomView extends BaseView {
     if (panorama) this.mountViewer(room, panorama);
     this.wireHero(room);
     this.wireContact(room);
+    wireFavorite(this.$('[data-fav]'));
   }
 
   // ---------- the big area at the top ----------
@@ -150,8 +158,18 @@ export class RoomView extends BaseView {
   }
 
   mountViewer(room, panorama) {
+    const spots = room.panoramas.map((p, i) => ({ url: assetUrl(p.url), label: p.label || `Spot ${i + 1}`, links: p.links }));
+    let at = 0;
+    let busy = false;
     this.#viewer = mountPanoViewer(this.$('#hero-view'), {
-      url: assetUrl(panorama.url),
+      url: spots[0].url,
+      links: linksOf(spots, 0),
+      onNavigate: async (link) => {
+        if (busy) return;
+        busy = true;
+        if (await this.#viewer?.walk(stepTo(spots, at, link))) at = link.to;
+        busy = false;
+      },
       label: panorama.label || room.title,
       hint: false,           // the "3D view – drag to look around" chip already says it
       fullscreenTool: false, // the page has its own Fullscreen chip
